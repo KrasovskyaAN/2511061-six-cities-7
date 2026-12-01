@@ -1,6 +1,7 @@
 import { useState, ChangeEvent, FormEvent } from 'react';
 import { useAppDispatch, useAppSelector } from '../../hooks';
 import { postComment } from '../../store/offer-thunk';
+import { selectIsCommentSending } from '../../store/selectors';
 
 type ReviewFormData = {
   review: string;
@@ -14,7 +15,7 @@ type CommentFormProps = { offerId: string };
 
 function CommentForm({ offerId }: CommentFormProps): JSX.Element {
   const dispatch = useAppDispatch();
-  const isSending = useAppSelector((state) => state.isCommentSending);
+  const isSending = useAppSelector(selectIsCommentSending);
   const [error, setError] = useState<string | null>(null);
   const [review, setReview] = useState<ReviewFormData>({
     review: '',

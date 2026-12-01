@@ -1,32 +1,34 @@
-import { useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import OffersList from '../../components/offers-list/offers-list';
 import Map from '../../components/map/map';
 import CitiesList from '../../components/cities-list/cities-list';
 import { useAppDispatch, useAppSelector } from '../../hooks';
-import { changeCity } from '../../store/action';
 import { CITIES, SortType, SortTypeValue } from '../../const';
-import { sortOffers } from '../../utils/sort';
+import { changeCity } from '../../store/slices/offers-slice';
 import Sorting from '../../components/sorting/sorting';
 import Spinner from '../../components/spinner/spinner';
 import Header from '../../components/header/header';
+import { selectCity, selectIsOffersLoading, makeSelectSortedCityOffers } from '../../store/selectors';
 
 function MainPage(): JSX.Element {
   const dispatch = useAppDispatch();
-  const city = useAppSelector((state) => state.city);
-  const offers = useAppSelector((state) => state.offers);
+  const city = useAppSelector(selectCity);
+  const isOffersLoading = useAppSelector(selectIsOffersLoading);
 
   const [activeOfferId, setActiveOfferId] = useState<string | null>(null);
   const [activeSort, setActiveSort] = useState<SortTypeValue>(SortType.Popular);
 
-  const cityOffers = offers.filter((offer) => offer.city.name === city);
-  const sortedOffers = sortOffers(cityOffers, activeSort);
+  const selectSortedOffers = useMemo(() => makeSelectSortedCityOffers(), []);
+  const sortedOffers = useAppSelector((state) => selectSortedOffers(state, activeSort));
 
-  const handleCityChange = (newCity: string) => {
+  const handleCityChange = useCallback((newCity: string) => {
     dispatch(changeCity(newCity));
     setActiveSort(SortType.Popular);
-  };
+  }, [dispatch]);
 
-  const isOffersLoading = useAppSelector((state) => state.isOffersLoading);
+  const handleCardHover = useCallback((id: string | null) => {
+    setActiveOfferId(id);
+  }, []);
 
   if (isOffersLoading) {
     return <Spinner />;
@@ -55,7 +57,7 @@ function MainPage(): JSX.Element {
               <Sorting activeSort={activeSort} onSortChange={setActiveSort} />
               <OffersList
                 offers={sortedOffers}
-                onCardHover={setActiveOfferId}
+                onCardHover={handleCardHover}
               />
             </section>
             <div className="cities__right-section">

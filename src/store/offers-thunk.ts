@@ -1,6 +1,6 @@
 import { createAsyncThunk } from '@reduxjs/toolkit';
 import { RootState, ThunkExtraArg } from './index';
-import { fillOffers, setOffersLoading } from './action';
+import { fillOffers, setOffersLoading } from './slices/offers-slice';
 import type { Offer } from '../store/types';
 
 export const fetchOffers = createAsyncThunk<

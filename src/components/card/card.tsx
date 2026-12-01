@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import type { Offer } from '../../store/types';
+import { memo } from 'react';
 
 type CardProps = {
   offer: Offer;
@@ -80,4 +81,5 @@ function Card({
   );
 }
 
-export default Card;
+const MemoizedCard = memo(Card);
+export default MemoizedCard;

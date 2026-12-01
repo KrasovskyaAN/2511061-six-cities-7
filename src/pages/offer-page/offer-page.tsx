@@ -10,16 +10,17 @@ import Spinner from '../../components/spinner/spinner';
 import { fetchOfferData } from '../../store/offer-thunk';
 import { OFFER_TYPE_LABELS } from '../../const';
 import Header from '../../components/header/header';
+import { selectOffer, selectNearbyOffers, selectComments, selectIsOfferLoading, selectAuthorizationStatus } from '../../store/selectors';
 
 function OfferPage(): JSX.Element {
   const { id } = useParams<{ id: string }>();
   const dispatch = useAppDispatch();
 
-  const offer = useAppSelector((state) => state.offer);
-  const nearbyOffers = useAppSelector((state) => state.nearbyOffers);
-  const comments = useAppSelector((state) => state.comments);
-  const isOfferLoading = useAppSelector((state) => state.isOfferLoading);
-  const authorizationStatus = useAppSelector((state) => state.authorizationStatus);
+  const offer = useAppSelector(selectOffer);
+  const nearbyOffers = useAppSelector(selectNearbyOffers);
+  const comments = useAppSelector(selectComments);
+  const isOfferLoading = useAppSelector(selectIsOfferLoading);
+  const authorizationStatus = useAppSelector(selectAuthorizationStatus);
 
   useEffect(() => {
     if (id) {

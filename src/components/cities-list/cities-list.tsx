@@ -1,3 +1,5 @@
+import { memo } from 'react';
+
 type CitiesListProps = {
   cities: readonly string[];
   activeCity: string;
@@ -31,4 +33,5 @@ function CitiesList({
   );
 }
 
-export default CitiesList;
+const MemoizedCitiesList = memo(CitiesList);
+export default MemoizedCitiesList;

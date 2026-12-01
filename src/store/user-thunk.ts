@@ -1,6 +1,6 @@
 import { createAsyncThunk } from '@reduxjs/toolkit';
 import { RootState, ThunkExtraArg } from './index';
-import { setAuthorizationStatus, setUserEmail } from './action';
+import { setAuthorizationStatus, setUserEmail } from './slices/user-slice';
 import type { AuthInfo } from '../store/types';
 import axios from 'axios';
 

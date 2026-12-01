@@ -3,9 +3,10 @@ import type { Offer } from '../../store/types';
 import { Link } from 'react-router-dom';
 import { useAppSelector } from '../../hooks';
 import Header from '../../components/header/header';
+import { selectOffers } from '../../store/selectors';
 
 function FavoritesPage(): JSX.Element {
-  const offers = useAppSelector((state) => state.offers);
+  const offers = useAppSelector(selectOffers);
 
   const favoriteOffers = offers.filter((offer) => offer.isFavorite);
   const grouped = favoriteOffers.reduce<Record<string, Offer[]>>((acc, offer) => {

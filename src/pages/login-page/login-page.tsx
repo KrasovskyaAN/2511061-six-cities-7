@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '../../hooks';
 import { login } from '../../store/user-thunk';
 import { AppRoute } from '../../const';
+import { selectAuthorizationStatus } from '../../store/selectors';
 
 const PASSWORD_PATTERN = /^(?=.*[A-Za-z])(?=.*\d).+$/;
 
@@ -32,7 +33,7 @@ function LoginPage(): JSX.Element {
     }
   };
 
-  const authorizationStatus = useAppSelector((state) => state.authorizationStatus);
+  const authorizationStatus = useAppSelector(selectAuthorizationStatus);
 
   useEffect(() => {
     if (authorizationStatus === 'AUTH') {

@@ -2,6 +2,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '../../hooks';
 import { logout } from '../../store/user-thunk';
 import { selectAuthorizationStatus, selectUserEmail } from '../../store/selectors';
+import { memo } from 'react';
 
 type HeaderProps = {
   favoriteCount?: number;
@@ -71,4 +72,5 @@ function Header({ favoriteCount = 0 }: HeaderProps): JSX.Element {
   );
 }
 
-export default Header;
+const MemoizedHeader = memo(Header);
+export default MemoizedHeader;
