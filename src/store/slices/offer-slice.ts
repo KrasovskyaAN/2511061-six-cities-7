@@ -39,10 +39,15 @@ const offerSlice = createSlice({
     addComment(state, action: PayloadAction<Review>) {
       state.comments = [action.payload, ...state.comments];
     },
+    updateCurrentOfferFavoriteStatus(state, action: PayloadAction<boolean>) {
+      if (state.offer) {
+        state.offer.isFavorite = action.payload;
+      }
+    },
   },
 });
 
 export const {
-  setOffer, setNearbyOffers, setComments, setOfferLoading, setCommentSending, addComment,
+  setOffer, setNearbyOffers, setComments, setOfferLoading, setCommentSending, addComment, updateCurrentOfferFavoriteStatus
 } = offerSlice.actions;
 export const offerReducer = offerSlice.reducer;

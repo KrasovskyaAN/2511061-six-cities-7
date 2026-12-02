@@ -9,6 +9,7 @@ import Sorting from '../../components/sorting/sorting';
 import Spinner from '../../components/spinner/spinner';
 import Header from '../../components/header/header';
 import { selectCity, selectIsOffersLoading, makeSelectSortedCityOffers } from '../../store/selectors';
+import MainEmpty from '../../components/main-empty/main-empty';
 
 function MainPage(): JSX.Element {
   const dispatch = useAppDispatch();
@@ -50,26 +51,30 @@ function MainPage(): JSX.Element {
           </section>
         </div>
         <div className="cities">
-          <div className="cities__places-container container">
-            <section className="cities__places places">
-              <h2 className="visually-hidden">Places</h2>
-              <b className="places__found">{sortedOffers.length} places to stay in {city}</b>
-              <Sorting activeSort={activeSort} onSortChange={setActiveSort} />
-              <OffersList
-                offers={sortedOffers}
-                onCardHover={handleCardHover}
-              />
-            </section>
-            <div className="cities__right-section">
-              <section className="cities__map map">
-                <Map
+          {sortedOffers.length === 0 ? (
+            <MainEmpty city={city} />
+          ) : (
+            <div className="cities__places-container container">
+              <section className="cities__places places">
+                <h2 className="visually-hidden">Places</h2>
+                <b className="places__found">{sortedOffers.length} places to stay in {city}</b>
+                <Sorting activeSort={activeSort} onSortChange={setActiveSort} />
+                <OffersList
                   offers={sortedOffers}
-                  city={city}
-                  activeOfferId={activeOfferId}
+                  onCardHover={handleCardHover}
                 />
               </section>
+              <div className="cities__right-section">
+                <section className="cities__map map">
+                  <Map
+                    offers={sortedOffers}
+                    city={city}
+                    activeOfferId={activeOfferId}
+                  />
+                </section>
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </main>
     </div>

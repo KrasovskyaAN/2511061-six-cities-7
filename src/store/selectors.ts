@@ -16,6 +16,9 @@ export const selectComments = (state: RootState) => state.offer.comments;
 export const selectIsOfferLoading = (state: RootState) => state.offer.isOfferLoading;
 export const selectIsCommentSending = (state: RootState) => state.offer.isCommentSending;
 
+export const selectFavoriteCount = (state: RootState) =>
+  state.offers.offers.filter((offer) => offer.isFavorite).length;
+
 export const makeSelectSortedCityOffers = () =>
   createSelector(
     [selectOffers, selectCity, (_: RootState, sort: SortTypeValue) => sort],

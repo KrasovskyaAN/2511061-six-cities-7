@@ -11,6 +11,9 @@ import { fetchOfferData } from '../../store/offer-thunk';
 import { OFFER_TYPE_LABELS } from '../../const';
 import Header from '../../components/header/header';
 import { selectOffer, selectNearbyOffers, selectComments, selectIsOfferLoading, selectAuthorizationStatus } from '../../store/selectors';
+import { useNavigate } from 'react-router-dom';
+import { toggleFavorite } from '../../store/favorite-thunk';
+import { AppRoute } from '../../const';
 
 function OfferPage(): JSX.Element {
   const { id } = useParams<{ id: string }>();
@@ -21,6 +24,8 @@ function OfferPage(): JSX.Element {
   const comments = useAppSelector(selectComments);
   const isOfferLoading = useAppSelector(selectIsOfferLoading);
   const authorizationStatus = useAppSelector(selectAuthorizationStatus);
+
+  const navigate = useNavigate();
 
   useEffect(() => {
     if (id) {
@@ -37,6 +42,14 @@ function OfferPage(): JSX.Element {
   }
 
   const isAuth = authorizationStatus === 'AUTH';
+
+  const handleOfferFavoriteClick = () => {
+    if (!isAuth) {
+      navigate(AppRoute.Login);
+      return;
+    }
+    dispatch(toggleFavorite({ id: offer.id, status: offer.isFavorite ? 0 : 1 }));
+  };
 
   return (
     <div className="page">
@@ -62,7 +75,13 @@ function OfferPage(): JSX.Element {
               )}
               <div className="offer__name-wrapper">
                 <h1 className="offer__name">{offer.title}</h1>
-                <button className="offer__bookmark-button button" type="button">
+                <button
+                  className={`offer__bookmark-button button${
+                    offer.isFavorite ? ' offer__bookmark-button--active' : ''
+                  }`}
+                  type="button"
+                  onClick={handleOfferFavoriteClick}
+                >
                   <svg className="offer__bookmark-icon" width="31" height="33">
                     <use xlinkHref="#icon-bookmark"></use>
                   </svg>
