@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '../../hooks';
 import { login } from '../../store/user-thunk';
 import { AppRoute } from '../../const';
+import { selectAuthorizationStatus } from '../../store/selectors';
 
 const PASSWORD_PATTERN = /^(?=.*[A-Za-z])(?=.*\d).+$/;
 
@@ -11,28 +12,32 @@ function LoginPage(): JSX.Element {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
 
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [formData, setFormData] = useState({
+    email: '',
+    password: '',
+  });
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = async (evt: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = (evt: FormEvent<HTMLFormElement>) => {
     evt.preventDefault();
     setError(null);
     setIsSubmitting(true);
-
-    const result = await dispatch(login({ email, password }));
-
-    setIsSubmitting(false);
-
-    if (login.fulfilled.match(result)) {
-      navigate(AppRoute.Main);
-    } else {
-      setError((result.payload as string) ?? 'Login failed');
-    }
+    void (async () => {
+      const result = await dispatch(login({
+        email: formData.email,
+        password: formData.password
+      }));
+      setIsSubmitting(false);
+      if (login.fulfilled.match(result)) {
+        navigate(AppRoute.Main);
+      } else {
+        setError(String(result.payload ?? 'Login failed'));
+      }
+    })();
   };
 
-  const authorizationStatus = useAppSelector((state) => state.authorizationStatus);
+  const authorizationStatus = useAppSelector(selectAuthorizationStatus);
 
   useEffect(() => {
     if (authorizationStatus === 'AUTH') {
@@ -40,15 +45,12 @@ function LoginPage(): JSX.Element {
     }
   }, [authorizationStatus, navigate]);
 
-  const isPasswordValid = PASSWORD_PATTERN.test(password);
-  const isSubmitDisabled = !email || !isPasswordValid || isSubmitting;
+  const isPasswordValid = PASSWORD_PATTERN.test(formData.password);
+  const isSubmitDisabled = !formData.email || !isPasswordValid || isSubmitting;
 
-  const handleEmailChange = (evt: ChangeEvent<HTMLInputElement>) => {
-    setEmail(evt.target.value);
-  };
-
-  const handlePasswordChange = (evt: ChangeEvent<HTMLInputElement>) => {
-    setPassword(evt.target.value);
+  const handleChange = (evt: ChangeEvent<HTMLInputElement>) => {
+    const { name, value } = evt.target;
+    setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
   return (
@@ -72,11 +74,11 @@ function LoginPage(): JSX.Element {
             <form className="login__form form" action="#" method="post" onSubmit={(evt) => void handleSubmit(evt)}>
               <div className="login__input-wrapper form__input-wrapper">
                 <label className="visually-hidden">E-mail</label>
-                <input className="login__input form__input" type="email" name="email" placeholder="Email" required value={email} onChange={handleEmailChange}/>
+                <input className="login__input form__input" type="email" name="email" placeholder="Email" required value={formData.email} onChange={handleChange}/>
               </div>
               <div className="login__input-wrapper form__input-wrapper">
                 <label className="visually-hidden">Password</label>
-                <input className="login__input form__input" type="password" name="password" placeholder="Password" required value={password} onChange={handlePasswordChange}/>
+                <input className="login__input form__input" type="password" name="password" placeholder="Password" required value={formData.password} onChange={handleChange}/>
               </div>
               {error && <p className="login__error">{error}</p>}
               <button className="login__submit form__submit button" type="submit" disabled={isSubmitDisabled}>Sign in</button>

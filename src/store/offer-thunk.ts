@@ -2,14 +2,7 @@
 import { createAsyncThunk } from '@reduxjs/toolkit';
 import axios from 'axios';
 import { RootState, ThunkExtraArg } from './index';
-import {
-  setOffer,
-  setNearbyOffers,
-  setComments,
-  setOfferLoading,
-  setCommentSending,
-  addComment,
-} from './action';
+import { setOffer, setNearbyOffers, setComments, setOfferLoading, setCommentSending, addComment } from './slices/offer-slice';
 import type { Offer, OfferDetails, Review } from './types';
 
 type OfferData = {

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { memo, useEffect, useRef } from 'react';
 import leaflet from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import type { Offer } from '../../store/types';
@@ -36,12 +36,19 @@ function Map({ offers, city, activeOfferId }: MapProps): JSX.Element {
   const cityLocation = CITY_LOCATIONS[city] ?? CITY_LOCATIONS.Paris;
   const map = useMap(mapRef, cityLocation);
 
+  const markersLayerRef = useRef<leaflet.LayerGroup | null>(null);
+
   useEffect(() => {
     if (!map) {
       return;
     }
 
-    const markersLayer = leaflet.layerGroup().addTo(map);
+    if (!markersLayerRef.current) {
+      markersLayerRef.current = leaflet.layerGroup().addTo(map);
+    }
+
+    const markersLayer = markersLayerRef.current;
+    markersLayer.clearLayers();
 
     offers.forEach((offer) => {
       leaflet
@@ -56,13 +63,10 @@ function Map({ offers, city, activeOfferId }: MapProps): JSX.Element {
         )
         .addTo(markersLayer);
     });
-
-    return () => {
-      markersLayer.remove();
-    };
   }, [map, offers, activeOfferId]);
 
   return <div style={{ height: '100%', minHeight: '500px' }} ref={mapRef}></div>;
 }
 
-export default Map;
+const MemoizedMap = memo(Map);
+export default MemoizedMap;

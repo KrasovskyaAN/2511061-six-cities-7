@@ -8,19 +8,6 @@ export type AuthInfo = {
   isPro: boolean;
 };
 
-export type State = {
-  city: string;
-  offers: Offer[];
-  isOffersLoading: boolean;
-  authorizationStatus: AuthorizationStatus;
-  userEmail: string | null;
-  offer: OfferDetails | null;
-  nearbyOffers: Offer[];
-  comments: Review[];
-  isOfferLoading: boolean;
-  isCommentSending: boolean;
-};
-
 export type Location = {
   latitude: number;
   longitude: number;
