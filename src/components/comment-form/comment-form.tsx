@@ -1,4 +1,4 @@
-import { useState, ChangeEvent, FormEvent } from 'react';
+import { useState, ChangeEvent, FormEvent, Fragment } from 'react';
 import { useAppDispatch, useAppSelector } from '../../hooks';
 import { postComment } from '../../store/offer-thunk';
 import { selectIsCommentSending } from '../../store/selectors';
@@ -58,7 +58,7 @@ function CommentForm({ offerId }: CommentFormProps): JSX.Element {
       <label className="reviews__label form__label" htmlFor="review">Your review</label>
       <div className="reviews__rating-form form__rating">
         {[5, 4, 3, 2, 1].map((value) => (
-          <div key={value}>
+          <Fragment key={value}>
             <input
               className="form__rating-input visually-hidden"
               name="rating"
@@ -78,7 +78,7 @@ function CommentForm({ offerId }: CommentFormProps): JSX.Element {
                 <use xlinkHref="#icon-star"></use>
               </svg>
             </label>
-          </div>
+          </Fragment>
         ))}
       </div>
       <textarea
