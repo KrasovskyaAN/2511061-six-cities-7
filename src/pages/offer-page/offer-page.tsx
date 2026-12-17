@@ -8,9 +8,9 @@ import Map from '../../components/map/map';
 import { useAppSelector, useAppDispatch } from '../../hooks';
 import Spinner from '../../components/spinner/spinner';
 import { fetchOfferData } from '../../store/offer-thunk';
-import { OFFER_TYPE_LABELS } from '../../const';
+import { OFFER_TYPE_LABELS, MAX_OFFER_IMAGES, MAX_NEARBY_OFFERS, MAX_REVIEWS, MAX_RATING } from '../../const';
 import Header from '../../components/header/header';
-import { selectOffer, selectNearbyOffers, selectComments, selectIsOfferLoading, selectAuthorizationStatus } from '../../store/selectors';
+import { selectOffer, selectNearbyOffers, selectComments, selectIsOfferLoading, selectAuthorizationStatus, selectIsFavoriteById } from '../../store/selectors';
 import { useNavigate } from 'react-router-dom';
 import { toggleFavorite } from '../../store/favorite-thunk';
 import { AppRoute } from '../../const';
@@ -24,6 +24,9 @@ function OfferPage(): JSX.Element {
   const comments = useAppSelector(selectComments);
   const isOfferLoading = useAppSelector(selectIsOfferLoading);
   const authorizationStatus = useAppSelector(selectAuthorizationStatus);
+  const isFavorite = useAppSelector((state) =>
+    id ? selectIsFavoriteById(state, id) : false
+  );
 
   const navigate = useNavigate();
 
@@ -48,7 +51,7 @@ function OfferPage(): JSX.Element {
       navigate(AppRoute.Login);
       return;
     }
-    dispatch(toggleFavorite({ id: offer.id, status: offer.isFavorite ? 0 : 1 }));
+    dispatch(toggleFavorite({ id: offer.id, status: isFavorite ? 0 : 1 }));
   };
 
   return (
@@ -59,7 +62,7 @@ function OfferPage(): JSX.Element {
         <section className="offer">
           <div className="offer__gallery-container container">
             <div className="offer__gallery">
-              {offer.images.slice(0, 6).map((src) => (
+              {offer.images.slice(0, MAX_OFFER_IMAGES).map((src) => (
                 <div className="offer__image-wrapper" key={src}>
                   <img className="offer__image" src={src} alt="Photo studio" />
                 </div>
@@ -77,7 +80,7 @@ function OfferPage(): JSX.Element {
                 <h1 className="offer__name">{offer.title}</h1>
                 <button
                   className={`offer__bookmark-button button${
-                    offer.isFavorite ? ' offer__bookmark-button--active' : ''
+                    isFavorite ? ' offer__bookmark-button--active' : ''
                   }`}
                   type="button"
                   onClick={handleOfferFavoriteClick}
@@ -90,7 +93,7 @@ function OfferPage(): JSX.Element {
               </div>
               <div className="offer__rating rating">
                 <div className="offer__stars rating__stars">
-                  <span style={{ width: `${(Math.round(offer.rating) / 5) * 100}%` }}></span>
+                  <span style={{ width: `${(Math.round(offer.rating) / MAX_RATING) * 100}%` }}></span>
                   <span className="visually-hidden">Rating</span>
                 </div>
                 <span className="offer__rating-value rating__value">{offer.rating}</span>
@@ -124,7 +127,11 @@ function OfferPage(): JSX.Element {
               <div className="offer__host">
                 <h2 className="offer__host-title">Meet the host</h2>
                 <div className="offer__host-user user">
-                  <div className="offer__avatar-wrapper user__avatar-wrapper">
+                  <div
+                    className={`offer__avatar-wrapper user__avatar-wrapper${
+                      offer.host.isPro ? ' offer__avatar-wrapper--pro' : ''
+                    }`}
+                  >
                     <img
                       className="offer__avatar user__avatar"
                       src={offer.host.avatarUrl}
@@ -138,14 +145,14 @@ function OfferPage(): JSX.Element {
                 </div>
               </div>
               <section className="offer__reviews reviews">
-                <ReviewsList reviews={comments.slice(0, 10)} />
+                <ReviewsList reviews={comments.slice(0, MAX_REVIEWS)} />
                 {isAuth && <CommentForm offerId={offer.id} />}
               </section>
             </div>
           </div>
           <section className="offer__map map">
             <Map
-              offers={[...nearbyOffers.slice(0, 3), offer]}
+              offers={[...nearbyOffers.slice(0, MAX_NEARBY_OFFERS), offer]}
               city={offer.city.name}
               activeOfferId={offer.id}
             />
@@ -158,7 +165,7 @@ function OfferPage(): JSX.Element {
               <h2 className="near-places__title">Other places in the neighbourhood</h2>
               <div className="near-places__list places__list">
                 <OffersList
-                  offers={nearbyOffers.slice(0, 3)}
+                  offers={nearbyOffers.slice(0, MAX_NEARBY_OFFERS)}
                   variant="near-places"
                   listClassName="near-places__list places__list"
                 />

@@ -1,6 +1,8 @@
 import { createAsyncThunk } from '@reduxjs/toolkit';
 import { RootState, ThunkExtraArg } from './index';
 import { setAuthorizationStatus, setUserEmail } from './slices/user-slice';
+import { clearFavorites } from './slices/offers-slice';
+import { clearOfferFavorites } from './slices/offer-slice';
 import type { AuthInfo } from '../store/types';
 import axios from 'axios';
 
@@ -18,6 +20,8 @@ export const checkAuth = createAsyncThunk<
   } catch {
     dispatch(setAuthorizationStatus('NO_AUTH'));
     dispatch(setUserEmail(null));
+    dispatch(clearFavorites());
+    dispatch(clearOfferFavorites());
   }
 });
 
@@ -52,5 +56,7 @@ export const logout = createAsyncThunk<
     localStorage.removeItem(TOKEN_KEY);
     dispatch(setAuthorizationStatus('NO_AUTH'));
     dispatch(setUserEmail(null));
+    dispatch(clearFavorites());
+    dispatch(clearOfferFavorites());
   }
 });

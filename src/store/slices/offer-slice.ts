@@ -44,10 +44,24 @@ const offerSlice = createSlice({
         state.offer.isFavorite = action.payload;
       }
     },
+    updateNearbyFavoriteStatus(state, action: PayloadAction<{ id: string; isFavorite: boolean }>) {
+      const offer = state.nearbyOffers.find((o) => o.id === action.payload.id);
+      if (offer) {
+        offer.isFavorite = action.payload.isFavorite;
+      }
+    },
+    clearOfferFavorites(state) {
+      if (state.offer) {
+        state.offer.isFavorite = false;
+      }
+      state.nearbyOffers.forEach((offer) => {
+        offer.isFavorite = false;
+      });
+    },
   },
 });
 
 export const {
-  setOffer, setNearbyOffers, setComments, setOfferLoading, setCommentSending, addComment, updateCurrentOfferFavoriteStatus
+  setOffer, setNearbyOffers, setComments, setOfferLoading, setCommentSending, addComment, updateCurrentOfferFavoriteStatus, updateNearbyFavoriteStatus, clearOfferFavorites
 } = offerSlice.actions;
 export const offerReducer = offerSlice.reducer;

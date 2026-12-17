@@ -2,8 +2,9 @@ import { useState, FormEvent, ChangeEvent, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '../../hooks';
 import { login } from '../../store/user-thunk';
-import { AppRoute } from '../../const';
+import { CITIES, AppRoute } from '../../const';
 import { selectAuthorizationStatus } from '../../store/selectors';
+import { changeCity } from '../../store/slices/offers-slice';
 
 const PASSWORD_PATTERN = /^(?=.*[A-Za-z])(?=.*\d).+$/;
 
@@ -53,6 +54,13 @@ function LoginPage(): JSX.Element {
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
+  const [randomCity] = useState(() => CITIES[Math.floor(Math.random() * CITIES.length)]);
+
+  const handleCityClick = () => {
+    dispatch(changeCity(randomCity));
+    navigate(AppRoute.Main);
+  };
+
   return (
     <div className="page page--gray page--login">
       <header className="header">
@@ -86,8 +94,15 @@ function LoginPage(): JSX.Element {
           </section>
           <section className="locations locations--login locations--current">
             <div className="locations__item">
-              <a className="locations__item-link" href="#">
-                <span>Amsterdam</span>
+              <a
+                className="locations__item-link"
+                href="/"
+                onClick={(evt) => {
+                  evt.preventDefault();
+                  handleCityClick();
+                }}
+              >
+                <span>{randomCity}</span>
               </a>
             </div>
           </section>
