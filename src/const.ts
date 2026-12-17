@@ -14,8 +14,6 @@ export const CITIES = [
   'Dusseldorf',
 ] as const;
 
-export type CityName = typeof CITIES[number];
-
 export const SortType = {
   Popular: 'Popular',
   PriceLowToHigh: 'Price: low to high',
@@ -31,3 +29,8 @@ export const OFFER_TYPE_LABELS: Record<string, string> = {
   house: 'House',
   hotel: 'Hotel',
 };
+
+export const MAX_OFFER_IMAGES = 6;
+export const MAX_NEARBY_OFFERS = 3;
+export const MAX_REVIEWS = 10;
+export const MAX_RATING = 5;
