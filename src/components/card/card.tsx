@@ -4,8 +4,8 @@ import { memo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '../../hooks';
 import { toggleFavorite } from '../../store/favorite-thunk';
-import { selectAuthorizationStatus } from '../../store/selectors';
-import { AppRoute } from '../../const';
+import { selectAuthorizationStatus, selectIsFavoriteById } from '../../store/selectors';
+import { AppRoute, MAX_RATING } from '../../const';
 
 type CardProps = {
   offer: Offer;
@@ -27,13 +27,14 @@ function Card({ offer, onMouseEnter, onMouseLeave, variant = 'cities' }: CardPro
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const authorizationStatus = useAppSelector(selectAuthorizationStatus);
+  const isFavorite = useAppSelector((state) => selectIsFavoriteById(state, offer.id));
 
   const handleFavoriteClick = () => {
     if (authorizationStatus !== 'AUTH') {
       navigate(AppRoute.Login);
       return;
     }
-    dispatch(toggleFavorite({ id: offer.id, status: offer.isFavorite ? 0 : 1 }));
+    dispatch(toggleFavorite({ id: offer.id, status: isFavorite ? 0 : 1 }));
   };
 
   return (
@@ -66,7 +67,7 @@ function Card({ offer, onMouseEnter, onMouseLeave, variant = 'cities' }: CardPro
           </div>
           <button
             className={`place-card__bookmark-button button${
-              offer.isFavorite ? ' place-card__bookmark-button--active' : ''
+              isFavorite ? ' place-card__bookmark-button--active' : ''
             }`}
             type="button"
             onClick={handleFavoriteClick}
@@ -75,13 +76,13 @@ function Card({ offer, onMouseEnter, onMouseLeave, variant = 'cities' }: CardPro
               <use xlinkHref="#icon-bookmark"></use>
             </svg>
             <span className="visually-hidden">
-              {offer.isFavorite ? 'In bookmarks' : 'To bookmarks'}
+              {isFavorite ? 'In bookmarks' : 'To bookmarks'}
             </span>
           </button>
         </div>
         <div className="place-card__rating rating">
           <div className="place-card__stars rating__stars">
-            <span style={{ width: `${(Math.round(offer.rating) / 5) * 100}%` }}></span>
+            <span style={{ width: `${(Math.round(offer.rating) / MAX_RATING) * 100}%` }}></span>
             <span className="visually-hidden">Rating</span>
           </div>
         </div>

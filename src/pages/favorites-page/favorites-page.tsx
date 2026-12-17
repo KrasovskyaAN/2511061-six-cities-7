@@ -5,10 +5,11 @@ import { useAppDispatch, useAppSelector } from '../../hooks';
 import Header from '../../components/header/header';
 import { useEffect } from 'react';
 import { fetchFavorites } from '../../store/favorite-thunk';
+import { selectFavorites } from '../../store/selectors';
 
 function FavoritesPage(): JSX.Element {
   const dispatch = useAppDispatch();
-  const favorites = useAppSelector((state) => state.offers.favorites);
+  const favorites = useAppSelector(selectFavorites);
 
   useEffect(() => {
     dispatch(fetchFavorites());

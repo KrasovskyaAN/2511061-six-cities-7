@@ -6,7 +6,7 @@ import { SortTypeValue } from '../const';
 export const selectAuthorizationStatus = (state: RootState) => state.user.authorizationStatus;
 export const selectUserEmail = (state: RootState) => state.user.userEmail;
 
-export const selectOffers = (state: RootState) => state.offers.offers; //
+export const selectOffers = (state: RootState) => state.offers.offers;
 export const selectCity = (state: RootState) => state.offers.city;
 export const selectIsOffersLoading = (state: RootState) => state.offers.isOffersLoading;
 
@@ -17,7 +17,10 @@ export const selectIsOfferLoading = (state: RootState) => state.offer.isOfferLoa
 export const selectIsCommentSending = (state: RootState) => state.offer.isCommentSending;
 
 export const selectFavoriteCount = (state: RootState) =>
-  state.offers.offers.filter((offer) => offer.isFavorite).length;
+  state.offers.favorites.length;
+export const selectFavorites = (state: RootState) => state.offers.favorites;
+export const selectIsFavoriteById = (state: RootState, id: string) =>
+  state.offers.favorites.some((offer) => offer.id === id);
 
 export const makeSelectSortedCityOffers = () =>
   createSelector(
