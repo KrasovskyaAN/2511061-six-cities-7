@@ -4,13 +4,13 @@ import 'leaflet/dist/leaflet.css';
 import type { Offer } from '../../store/types';
 import useMap from './useMap';
 
-const defaultIcon = leaflet.icon({
+const DEFAULT_ICON = leaflet.icon({
   iconUrl: 'img/pin.svg',
   iconSize: [27, 39],
   iconAnchor: [13, 39],
 });
 
-const activeIcon = leaflet.icon({
+const ACTIVE_ICON = leaflet.icon({
   iconUrl: 'img/pin-active.svg',
   iconSize: [27, 39],
   iconAnchor: [13, 39],
@@ -58,7 +58,7 @@ function Map({ offers, city, activeOfferId }: MapProps): JSX.Element {
             lng: offer.location.longitude,
           },
           {
-            icon: offer.id === activeOfferId ? activeIcon : defaultIcon,
+            icon: offer.id === activeOfferId ? ACTIVE_ICON : DEFAULT_ICON,
           }
         )
         .addTo(markersLayer);
