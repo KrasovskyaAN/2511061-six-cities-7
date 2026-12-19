@@ -1,0 +1,3985 @@
+=== src/api.ts ===
+import axios, { AxiosInstance } from 'axios';
+
+const API_URL = 'https://14.design.htmlacademy.pro/six-cities';
+const REQUEST_TIMEOUT = 5000;
+const TOKEN_KEY = 'six-cities-token';
+
+export const createAPI = (): AxiosInstance => {
+  const api = axios.create({
+    baseURL: API_URL,
+    timeout: REQUEST_TIMEOUT,
+  });
+
+  api.interceptors.request.use((config) => {
+    const token = localStorage.getItem(TOKEN_KEY);
+    if (token) {
+      config.headers['X-Token'] = token;
+    }
+    return config;
+  });
+
+  return api;
+};
+
+=== src/components/app/app.test.tsx ===
+// src/components/app/app.test.tsx
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { Provider } from 'react-redux';
+import { configureStore } from '@reduxjs/toolkit';
+import { MemoryRouter } from 'react-router-dom';
+import App from './app';
+import { reducer } from '../../store/reducer';
+import { AppRoute } from '../../const';
+
+vi.mock('../../pages/main-page/main-page', () => ({
+  default: () => <div>MainPage</div>,
+}));
+vi.mock('../../pages/login-page/login-page', () => ({
+  default: () => <div>LoginPage</div>,
+}));
+vi.mock('../../pages/favorites-page/favorites-page', () => ({
+  default: () => <div>FavoritesPage</div>,
+}));
+vi.mock('../../pages/offer-page/offer-page', () => ({
+  default: () => <div>OfferPage</div>,
+}));
+vi.mock('../../pages/not-found-page/not-found-page', () => ({
+  default: () => <div>NotFoundPage</div>,
+}));
+
+vi.mock('../../store/offers-thunk', () => ({
+  fetchOffers: () => ({ type: 'offers/fetch/mock' }),
+}));
+vi.mock('../../store/user-thunk', () => ({
+  checkAuth: () => ({ type: 'user/checkAuth/mock' }),
+}));
+vi.mock('../../store/favorite-thunk', () => ({
+  fetchFavorites: () => ({ type: 'favorites/fetch/mock' }),
+  toggleFavorite: () => ({ type: 'favorites/toggle/mock' }),
+}));
+
+let initialPath = '/';
+vi.mock('react-router-dom', async () => {
+  const actual = await vi.importActual<typeof import('react-router-dom')>(
+    'react-router-dom'
+  );
+  return {
+    ...actual,
+    BrowserRouter: ({ children }: { children: React.ReactNode }) => (
+      <MemoryRouter initialEntries={[initialPath]}>{children}</MemoryRouter>
+    ),
+  };
+});
+
+const makeStore = (
+  authorizationStatus: 'AUTH' | 'NO_AUTH' | 'UNKNOWN' = 'AUTH'
+) =>
+  configureStore({
+    reducer,
+    preloadedState: {
+      user: { authorizationStatus, userEmail: null },
+    },
+  });
+
+const renderAt = (
+  path: string,
+  status: 'AUTH' | 'NO_AUTH' | 'UNKNOWN' = 'AUTH'
+) => {
+  initialPath = path;
+  const store = makeStore(status);
+  return render(
+    <Provider store={store}>
+      <App />
+    </Provider>
+  );
+};
+
+describe('App routing', () => {
+  beforeEach(() => {
+    initialPath = '/';
+  });
+
+  it('should render MainPage at /', () => {
+    renderAt(AppRoute.Main);
+    expect(screen.getByText('MainPage')).toBeInTheDocument();
+  });
+
+  it('should render LoginPage at /login', () => {
+    renderAt(AppRoute.Login);
+    expect(screen.getByText('LoginPage')).toBeInTheDocument();
+  });
+
+  it('should render FavoritesPage at /favorites when authorized', () => {
+    renderAt(AppRoute.Favorites, 'AUTH');
+    expect(screen.getByText('FavoritesPage')).toBeInTheDocument();
+  });
+
+  it('should redirect to /login when unauthorized', () => {
+    renderAt(AppRoute.Favorites, 'NO_AUTH');
+    expect(screen.getByText('LoginPage')).toBeInTheDocument();
+    expect(screen.queryByText('FavoritesPage')).not.toBeInTheDocument();
+  });
+
+  it('should render OfferPage at /offer/:id', () => {
+    renderAt('/offer/42');
+    expect(screen.getByText('OfferPage')).toBeInTheDocument();
+  });
+
+  it('should render NotFoundPage for unknown route', () => {
+    renderAt('/unknown-route');
+    expect(screen.getByText('NotFoundPage')).toBeInTheDocument();
+  });
+});
+
+=== src/components/app/app.tsx ===
+import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { useEffect } from 'react';
+import MainPage from '../../pages/main-page/main-page';
+import LoginPage from '../../pages/login-page/login-page';
+import FavoritesPage from '../../pages/favorites-page/favorites-page';
+import OfferPage from '../../pages/offer-page/offer-page';
+import NotFoundPage from '../../pages/not-found-page/not-found-page';
+import PrivateRoute from '../private-route/private-route';
+import { AppRoute } from '../../const';
+import { useAppDispatch, useAppSelector } from '../../hooks';
+import { fetchOffers } from '../../store/offers-thunk';
+import { checkAuth } from '../../store/user-thunk';
+import { selectAuthorizationStatus } from '../../store/selectors';
+import { fetchFavorites } from '../../store/favorite-thunk';
+
+function App(): JSX.Element {
+  const dispatch = useAppDispatch();
+  const authorizationStatus = useAppSelector(selectAuthorizationStatus);
+
+  useEffect(() => {
+    dispatch(fetchOffers());
+    dispatch(checkAuth());
+  }, [dispatch]);
+
+  useEffect(() => {
+    if (authorizationStatus === 'AUTH') {
+      dispatch(fetchFavorites());
+    }
+  }, [authorizationStatus, dispatch]);
+
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route path={AppRoute.Main} element={<MainPage />}/>
+        <Route path={AppRoute.Login} element={<LoginPage />} />
+        <Route
+          path={AppRoute.Favorites}
+          element={
+            <PrivateRoute>
+              <FavoritesPage />
+            </PrivateRoute>
+          }
+        >
+        </Route>
+        <Route path={AppRoute.Offer} element={<OfferPage />}/>
+        <Route path="*" element={<NotFoundPage />} />
+      </Routes>
+    </BrowserRouter>
+  );
+}
+
+export default App;
+
+=== src/components/card/card.test.tsx ===
+import { describe, it, expect } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { Provider } from 'react-redux';
+import { MemoryRouter } from 'react-router-dom';
+import { configureStore } from '@reduxjs/toolkit';
+import Card from './card';
+import { reducer } from '../../store/reducer';
+import type { Offer } from '../../store/types';
+
+const makeOffer = (overrides: Partial<Offer> = {}): Offer => ({
+  id: '1',
+  title: 'Beautiful apartment',
+  type: 'apartment',
+  price: 120,
+  previewImage: 'img.jpg',
+  city: { name: 'Paris', location: { latitude: 0, longitude: 0, zoom: 12 } },
+  location: { latitude: 0, longitude: 0, zoom: 12 },
+  isFavorite: false,
+  isPremium: false,
+  rating: 4.5,
+  ...overrides,
+});
+
+const renderCard = (offer: Offer) => {
+  const store = configureStore({
+    reducer,
+    preloadedState: {
+      offers: {
+        city: 'Paris',
+        offers: [],
+        isOffersLoading: false,
+        favorites: [],
+      },
+    },
+  });
+  return render(
+    <Provider store={store}>
+      <MemoryRouter>
+        <Card offer={offer} />
+      </MemoryRouter>
+    </Provider>
+  );
+};
+
+describe('Card', () => {
+  it('should render title, price and type', () => {
+    renderCard(makeOffer());
+    expect(screen.getByText('Beautiful apartment')).toBeInTheDocument();
+    expect(screen.getByText(/120/)).toBeInTheDocument();
+    expect(screen.getByText('apartment')).toBeInTheDocument();
+  });
+
+  it('should render Premium mark when isPremium is true', () => {
+    renderCard(makeOffer({ isPremium: true }));
+    expect(screen.getByText('Premium')).toBeInTheDocument();
+  });
+
+  it('should not render Premium mark when isPremium is false', () => {
+    renderCard(makeOffer({ isPremium: false }));
+    expect(screen.queryByText('Premium')).not.toBeInTheDocument();
+  });
+
+  it('should add active class to bookmark when offer.isFavorite is true', () => {
+    const { container } = renderCard(makeOffer({ isFavorite: true }));
+    const button = container.querySelector('.place-card__bookmark-button');
+    expect(button).toHaveClass('place-card__bookmark-button--active');
+  });
+
+  it('should not add active class to bookmark when offer.isFavorite is false', () => {
+    const { container } = renderCard(makeOffer({ isFavorite: false }));
+    const button = container.querySelector('.place-card__bookmark-button');
+    expect(button).not.toHaveClass('place-card__bookmark-button--active');
+  });
+
+  it('should link to offer page', () => {
+    renderCard(makeOffer({ id: '42' }));
+    const links = screen.getAllByRole('link');
+    expect(links.some((link) => link.getAttribute('href') === '/offer/42')).toBe(true);
+  });
+});
+
+=== src/components/card/card.tsx ===
+import { Link } from 'react-router-dom';
+import type { Offer } from '../../store/types';
+import { memo } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAppDispatch, useAppSelector } from '../../hooks';
+import { toggleFavorite } from '../../store/favorite-thunk';
+import { selectAuthorizationStatus } from '../../store/selectors';
+import { AppRoute, MAX_RATING } from '../../const';
+
+type CardProps = {
+  offer: Offer;
+  onMouseEnter?: (id: string) => void;
+  onMouseLeave?: () => void;
+  variant?: 'cities' | 'favorites' | 'near-places';
+};
+
+function Card({ offer, onMouseEnter, onMouseLeave, variant = 'cities' }: CardProps): JSX.Element {
+  const wrapperClass = `${variant}__card place-card`;
+  const imageWrapperClass = `${variant}__image-wrapper place-card__image-wrapper`;
+  const infoClass = variant === 'favorites'
+    ? 'favorites__card-info place-card__info'
+    : 'place-card__info';
+  const imageSize = variant === 'favorites'
+    ? { width: 150, height: 110 }
+    : { width: 260, height: 200 };
+
+  const dispatch = useAppDispatch();
+  const navigate = useNavigate();
+  const authorizationStatus = useAppSelector(selectAuthorizationStatus);
+  const isFavorite = offer.isFavorite;
+
+  const handleFavoriteClick = () => {
+    if (authorizationStatus !== 'AUTH') {
+      navigate(AppRoute.Login);
+      return;
+    }
+    dispatch(toggleFavorite({ id: offer.id, status: isFavorite ? 0 : 1 }));
+  };
+
+  return (
+    <article
+      className={wrapperClass}
+      onMouseEnter={() => onMouseEnter?.(offer.id)}
+      onMouseLeave={() => onMouseLeave?.()}
+    >
+      {offer.isPremium && (
+        <div className="place-card__mark">
+          <span>Premium</span>
+        </div>
+      )}
+      <div className={imageWrapperClass}>
+        <Link to={`/offer/${offer.id}`}>
+          <img
+            className="place-card__image"
+            src={offer.previewImage}
+            width={imageSize.width}
+            height={imageSize.height}
+            alt="Place image"
+          />
+        </Link>
+      </div>
+      <div className={infoClass}>
+        <div className="place-card__price-wrapper">
+          <div className="place-card__price">
+            <b className="place-card__price-value">&euro;{offer.price}</b>
+            <span className="place-card__price-text">&#47;&nbsp;night</span>
+          </div>
+          <button
+            className={`place-card__bookmark-button button${
+              isFavorite ? ' place-card__bookmark-button--active' : ''
+            }`}
+            type="button"
+            onClick={handleFavoriteClick}
+          >
+            <svg className="place-card__bookmark-icon" width="18" height="19">
+              <use xlinkHref="#icon-bookmark"></use>
+            </svg>
+            <span className="visually-hidden">
+              {isFavorite ? 'In bookmarks' : 'To bookmarks'}
+            </span>
+          </button>
+        </div>
+        <div className="place-card__rating rating">
+          <div className="place-card__stars rating__stars">
+            <span style={{ width: `${(Math.round(offer.rating) / MAX_RATING) * 100}%` }}></span>
+            <span className="visually-hidden">Rating</span>
+          </div>
+        </div>
+        <h2 className="place-card__name">
+          <Link to={`/offer/${offer.id}`}>{offer.title}</Link>
+        </h2>
+        <p className="place-card__type">{offer.type}</p>
+      </div>
+    </article>
+  );
+}
+
+const MemoizedCard = memo(Card);
+export default MemoizedCard;
+
+=== src/components/cities-list/cities-list.test.tsx ===
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import CitiesList from './cities-list';
+
+const CITIES = ['Paris', 'Cologne', 'Brussels'];
+
+describe('CitiesList', () => {
+  it('should render all cities', () => {
+    render(
+      <CitiesList cities={CITIES} activeCity="Paris" onCityChange={vi.fn()} />
+    );
+    CITIES.forEach((city) => {
+      expect(screen.getByText(city)).toBeInTheDocument();
+    });
+  });
+
+  it('should mark active city with active class', () => {
+    const { container } = render(
+      <CitiesList cities={CITIES} activeCity="Cologne" onCityChange={vi.fn()} />
+    );
+    const active = container.querySelector('.tabs__item--active');
+    expect(active).toHaveTextContent('Cologne');
+  });
+});
+
+=== src/components/cities-list/cities-list.tsx ===
+import { memo } from 'react';
+
+type CitiesListProps = {
+  cities: readonly string[];
+  activeCity: string;
+  onCityChange: (city: string) => void;
+};
+
+function CitiesList({
+  cities,
+  activeCity,
+  onCityChange,
+}: CitiesListProps): JSX.Element {
+  return (
+    <ul className="locations__list tabs__list">
+      {cities.map((city) => (
+        <li className="locations__item" key={city}>
+          <button
+            type="button"
+            className={`locations__item-link tabs__item${
+              city === activeCity ? ' tabs__item--active' : ''
+            }`}
+            onClick={() => onCityChange(city)}
+          >
+            <span>{city}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const MemoizedCitiesList = memo(CitiesList);
+export default MemoizedCitiesList;
+
+=== src/components/comment-form/comment-form.test.tsx ===
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Provider } from 'react-redux';
+import { configureStore } from '@reduxjs/toolkit';
+import type { AxiosInstance } from 'axios';
+import CommentForm from './comment-form';
+import { reducer } from '../../store/reducer';
+import type { Review } from '../../store/types';
+
+const makeReview = (): Review => ({
+  id: 'new',
+  date: '2024-05-01',
+  user: { name: 'User', avatarUrl: 'a.jpg', isPro: false },
+  comment: 'a'.repeat(60),
+  rating: 5,
+});
+
+const makeMockApi = (overrides: Record<string, unknown> = {}): AxiosInstance =>
+  ({
+    get: vi.fn().mockResolvedValue({ data: [] }),
+    post: vi.fn().mockResolvedValue({ data: makeReview() }),
+    delete: vi.fn().mockResolvedValue({ data: null }),
+    ...overrides,
+  } as unknown as AxiosInstance);
+
+const renderForm = (api: AxiosInstance = makeMockApi()) => {
+  const store = configureStore({
+    reducer,
+    middleware: (getDefaultMiddleware) =>
+      getDefaultMiddleware({ thunk: { extraArgument: api } }),
+    preloadedState: {
+      offer: {
+        offer: null,
+        nearbyOffers: [],
+        comments: [],
+        isOfferLoading: false,
+        isCommentSending: false,
+      },
+    },
+  });
+  return {
+    store,
+    api,
+    ...render(
+      <Provider store={store}>
+        <CommentForm offerId="1" />
+      </Provider>
+    ),
+  };
+};
+
+describe('CommentForm', () => {
+  it('should disable submit initially', () => {
+    renderForm();
+    expect(screen.getByRole('button', { name: /submit/i })).toBeDisabled();
+  });
+
+  it('should enable submit when valid rating and comment entered', async () => {
+    renderForm();
+    const user = userEvent.setup();
+
+    await user.click(document.getElementById('5-stars') as HTMLElement);
+    await user.type(
+      screen.getByPlaceholderText(/Tell how was your stay/i),
+      'a'.repeat(60)
+    );
+
+    expect(screen.getByRole('button', { name: /submit/i })).toBeEnabled();
+  });
+
+  it('should send comment on submit', async () => {
+    const { api } = renderForm();
+    const user = userEvent.setup();
+
+    await user.click(document.getElementById('5-stars') as HTMLElement);
+    await user.type(
+      screen.getByPlaceholderText(/Tell how was your stay/i),
+      'a'.repeat(60)
+    );
+    await user.click(screen.getByRole('button', { name: /submit/i }));
+
+    expect(api.post).toHaveBeenCalledWith('/comments/1', {
+      comment: 'a'.repeat(60),
+      rating: 5,
+    });
+  });
+});
+
+=== src/components/comment-form/comment-form.tsx ===
+import { useState, ChangeEvent, FormEvent, Fragment } from 'react';
+import { useAppDispatch, useAppSelector } from '../../hooks';
+import { postComment } from '../../store/offer-thunk';
+import { selectIsCommentSending } from '../../store/selectors';
+
+type ReviewFormData = {
+  review: string;
+  rating: number;
+};
+
+const MAX_COMMENT_LENGTH = 300;
+const MIN_COMMENT_LENGTH = 50;
+
+type CommentFormProps = { offerId: string };
+
+function CommentForm({ offerId }: CommentFormProps): JSX.Element {
+  const dispatch = useAppDispatch();
+  const isSending = useAppSelector(selectIsCommentSending);
+  const [error, setError] = useState<string | null>(null);
+  const [review, setReview] = useState<ReviewFormData>({
+    review: '',
+    rating: 0,
+  });
+
+  const handleRatingChange = (evt: ChangeEvent<HTMLInputElement>) => {
+    setReview({ ...review, rating: Number(evt.target.value) });
+  };
+
+  const handleReviewChange = (evt: ChangeEvent<HTMLTextAreaElement>) => {
+    setReview({ ...review, review: evt.target.value });
+  };
+
+  const isSubmitDisabled =
+    review.review.length < MIN_COMMENT_LENGTH ||
+    review.review.length > MAX_COMMENT_LENGTH ||
+    review.rating === 0 ||
+    isSending;
+
+  const handleSubmit = (evt: FormEvent<HTMLFormElement>) => {
+    evt.preventDefault();
+    setError(null);
+
+    void (async () => {
+      const result = await dispatch(
+        postComment({ offerId, comment: review.review, rating: review.rating })
+      );
+
+      if (postComment.fulfilled.match(result)) {
+        setReview({ review: '', rating: 0 });
+      } else {
+        setError(String(result.payload ?? 'Failed to send comment'));
+      }
+    })();
+  };
+
+  return (
+    <form className="reviews__form form" action="#" method="post" onSubmit={handleSubmit}>
+      <label className="reviews__label form__label" htmlFor="review">Your review</label>
+      <div className="reviews__rating-form form__rating">
+        {[
+          { value: 5, title: 'perfect' },
+          { value: 4, title: 'good' },
+          { value: 3, title: 'not bad' },
+          { value: 2, title: 'badly' },
+          { value: 1, title: 'terribly' },
+        ].map(({ value, title }) => (
+          <Fragment key={value}>
+            <input
+              className="form__rating-input visually-hidden"
+              name="rating"
+              value={value}
+              id={`${value}-stars`}
+              type="radio"
+              checked={review.rating === value}
+              onChange={handleRatingChange}
+              disabled={isSending}
+            />
+            <label
+              htmlFor={`${value}-stars`}
+              className="reviews__rating-label form__rating-label"
+              title={title}
+            >
+              <svg className="form__star-image" width="37" height="33">
+                <use xlinkHref="#icon-star"></use>
+              </svg>
+            </label>
+          </Fragment>
+        ))}
+      </div>
+      <textarea
+        className="reviews__textarea form__textarea"
+        id="review"
+        name="review"
+        placeholder="Tell how was your stay, what you like and what can be improved"
+        value={review.review}
+        onChange={handleReviewChange}
+        disabled={isSending}
+      />
+      {error && <p className="reviews__error">{error}</p>}
+      <div className="reviews__button-wrapper">
+        <p className="reviews__help">
+                    To submit review please make sure to set <span className="reviews__star">rating</span> and describe your stay with at least <b className="reviews__text-amount">50 characters</b>.
+        </p>
+        <button
+          className="reviews__submit form__submit button"
+          type="submit"
+          disabled={isSubmitDisabled}
+        >Submit
+        </button>
+      </div>
+    </form>
+  );
+}
+
+export default CommentForm;
+
+=== src/components/header/header.test.tsx ===
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Provider } from 'react-redux';
+import { MemoryRouter } from 'react-router-dom';
+import { configureStore } from '@reduxjs/toolkit';
+import Header from './header';
+import { reducer } from '../../store/reducer';
+
+vi.mock('../../store/user-thunk', () => ({
+  logout: vi.fn(() => ({ type: 'user/logout/mock' })),
+}));
+
+const renderHeader = (status: 'AUTH' | 'NO_AUTH' = 'NO_AUTH', email: string | null = null) => {
+  const store = configureStore({
+    reducer,
+    preloadedState: {
+      user: { authorizationStatus: status, userEmail: email },
+      offers: { city: 'Paris', offers: [], isOffersLoading: false, favorites: [] },
+    },
+  });
+  return render(
+    <Provider store={store}>
+      <MemoryRouter>
+        <Header />
+      </MemoryRouter>
+    </Provider>
+  );
+};
+
+describe('Header', () => {
+  it('should render Sign in link for guest', () => {
+    renderHeader('NO_AUTH');
+    expect(screen.getByText('Sign in')).toBeInTheDocument();
+    expect(screen.queryByText('Sign out')).not.toBeInTheDocument();
+  });
+
+  it('should render email and Sign out for authorized user', () => {
+    renderHeader('AUTH', 'user@example.com');
+    expect(screen.getByText('user@example.com')).toBeInTheDocument();
+    expect(screen.getByText('Sign out')).toBeInTheDocument();
+  });
+
+  it('should call logout when Sign out clicked', async () => {
+    const { logout } = await import('../../store/user-thunk');
+    renderHeader('AUTH', 'user@example.com');
+
+    const user = userEvent.setup();
+    await user.click(screen.getByText('Sign out'));
+
+    expect(logout).toHaveBeenCalled();
+  });
+});
+
+=== src/components/header/header.tsx ===
+import { Link } from 'react-router-dom';
+import { useAppDispatch, useAppSelector } from '../../hooks';
+import { logout } from '../../store/user-thunk';
+import { selectAuthorizationStatus, selectUserEmail, selectFavoriteCount } from '../../store/selectors';
+import { memo } from 'react';
+
+function Header(): JSX.Element {
+  const dispatch = useAppDispatch();
+
+  const authorizationStatus = useAppSelector(selectAuthorizationStatus);
+  const userEmail = useAppSelector(selectUserEmail);
+
+  const favoriteCount = useAppSelector(selectFavoriteCount);
+
+  const isAuth = authorizationStatus === 'AUTH';
+
+  const handleLogout = () => {
+    void dispatch(logout());
+  };
+
+  return (
+    <header className="header">
+      <div className="container">
+        <div className="header__wrapper">
+          <div className="header__left">
+            <Link className="header__logo-link header__logo-link--active" to="/">
+              <img className="header__logo" src="img/logo.svg" alt="6 cities logo" width="81" height="41"/>
+            </Link>
+          </div>
+          <nav className="header__nav">
+            <ul className="header__nav-list">
+              {isAuth ? (
+                <>
+                  <li className="header__nav-item user">
+                    <Link className="header__nav-link header__nav-link--profile" to="/favorites">
+                      <div className="header__avatar-wrapper user__avatar-wrapper"></div>
+                      <span className="header__user-name user__name">{userEmail}</span>
+                      <span className="header__favorite-count">{favoriteCount}</span>
+                    </Link>
+                  </li>
+                  <li className="header__nav-item">
+                    <Link
+                      className="header__nav-link"
+                      to="/"
+                      onClick={(evt) => {
+                        evt.preventDefault();
+                        handleLogout();
+                      }}
+                    >
+                      <span className="header__signout">Sign out</span>
+                    </Link>
+                  </li>
+                </>
+              ) : (
+                <li className="header__nav-item user">
+                  <Link className="header__nav-link header__nav-link--profile" to="/login">
+                    <span className="header__login">Sign in</span>
+                  </Link>
+                </li>
+              )}
+            </ul>
+          </nav>
+        </div>
+      </div>
+    </header>
+  );
+}
+
+const MemoizedHeader = memo(Header);
+export default MemoizedHeader;
+
+=== src/components/main-empty/main-empty.test.tsx ===
+import { describe, it, expect } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import MainEmpty from './main-empty';
+
+describe('MainEmpty', () => {
+  it('should render city name and message', () => {
+    render(<MainEmpty city="Paris" />);
+    expect(screen.getByText(/No places to stay available/)).toBeInTheDocument();
+    expect(screen.getByText(/Paris/)).toBeInTheDocument();
+  });
+});
+
+=== src/components/main-empty/main-empty.tsx ===
+import { memo } from 'react';
+
+type MainEmptyProps = {
+  city: string;
+};
+
+function MainEmpty({ city }: MainEmptyProps): JSX.Element {
+  return (
+    <div className="cities__places-container cities__places-container--empty container">
+      <section className="cities__no-places">
+        <div className="cities__status-wrapper tabs__content">
+          <b className="cities__status">No places to stay available</b>
+          <p className="cities__status-description">
+            We could not find any property available at the moment in {city}
+          </p>
+        </div>
+      </section>
+      <div className="cities__right-section"></div>
+    </div>
+  );
+}
+
+const MemoizedMainEmpty = memo(MainEmpty);
+export default MemoizedMainEmpty;
+
+=== src/components/map/map.tsx ===
+import { memo, useEffect, useRef } from 'react';
+import leaflet from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+import type { Offer } from '../../store/types';
+import useMap from './use-map';
+
+const DEFAULT_ICON = leaflet.icon({
+  iconUrl: 'img/pin.svg',
+  iconSize: [27, 39],
+  iconAnchor: [13, 39],
+});
+
+const ACTIVE_ICON = leaflet.icon({
+  iconUrl: 'img/pin-active.svg',
+  iconSize: [27, 39],
+  iconAnchor: [13, 39],
+});
+
+type MapProps = {
+  offers: Offer[];
+  city: string;
+  activeOfferId: string | null;
+};
+
+const CITY_LOCATIONS: Record<string, { lat: number; lng: number; zoom: number }> = {
+  Paris: { lat: 48.85661, lng: 2.351499, zoom: 12 },
+  Cologne: { lat: 50.938361, lng: 6.959974, zoom: 12 },
+  Brussels: { lat: 50.846557, lng: 4.351697, zoom: 12 },
+  Amsterdam: { lat: 52.3909553943508, lng: 4.85309666406198, zoom: 12 },
+  Hamburg: { lat: 53.550341, lng: 10.000654, zoom: 12 },
+  Dusseldorf: { lat: 51.225402, lng: 6.776314, zoom: 12 },
+};
+
+function Map({ offers, city, activeOfferId }: MapProps): JSX.Element {
+  const mapRef = useRef(null);
+  const cityLocation = CITY_LOCATIONS[city] ?? CITY_LOCATIONS.Paris;
+  const map = useMap(mapRef, cityLocation);
+
+  const markersLayerRef = useRef<leaflet.LayerGroup | null>(null);
+
+  useEffect(() => {
+    if (!map) {
+      return;
+    }
+
+    if (!markersLayerRef.current) {
+      markersLayerRef.current = leaflet.layerGroup().addTo(map);
+    }
+
+    const markersLayer = markersLayerRef.current;
+    markersLayer.clearLayers();
+
+    offers.forEach((offer) => {
+      leaflet
+        .marker(
+          {
+            lat: offer.location.latitude,
+            lng: offer.location.longitude,
+          },
+          {
+            icon: offer.id === activeOfferId ? ACTIVE_ICON : DEFAULT_ICON,
+          }
+        )
+        .addTo(markersLayer);
+    });
+  }, [map, offers, activeOfferId]);
+
+  return <div style={{ height: '100%', minHeight: '500px' }} ref={mapRef}></div>;
+}
+
+const MemoizedMap = memo(Map);
+export default MemoizedMap;
+
+=== src/components/map/use-map.test.ts ===
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { renderHook } from '@testing-library/react';
+import { useRef } from 'react';
+import leaflet from 'leaflet';
+import useMap from './use-map';
+
+vi.mock('leaflet', () => {
+  const mapInstance = {
+    setView: vi.fn(),
+    addLayer: vi.fn(),
+  };
+  return {
+    default: {
+      map: vi.fn(() => mapInstance),
+      tileLayer: vi.fn(() => ({ addTo: vi.fn() })),
+    },
+  };
+});
+
+describe('useMap hook', () => {
+  const city = { lat: 48.85661, lng: 2.351499, zoom: 12 };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('should return null initially when ref is empty', () => {
+    const { result } = renderHook(() => {
+      const ref = useRef<HTMLElement>(null);
+      return useMap(ref, city);
+    });
+
+    expect(result.current).toBeNull();
+    expect(leaflet.map).not.toHaveBeenCalled();
+  });
+
+  it('should initialize map when ref points to element', () => {
+    const div = document.createElement('div');
+    const { result } = renderHook(() => {
+      const ref = useRef<HTMLElement>(div);
+      return useMap(ref, city);
+    });
+
+    expect(leaflet.map).toHaveBeenCalledTimes(1);
+    expect(leaflet.tileLayer).toHaveBeenCalledTimes(1);
+    expect(result.current).not.toBeNull();
+  });
+
+  it('should call setView when city changes', () => {
+    const div = document.createElement('div');
+    const { result, rerender } = renderHook(
+      ({ c }) => {
+        const ref = useRef<HTMLElement>(div);
+        return useMap(ref, c);
+      },
+      { initialProps: { c: city } }
+    );
+
+    const mapInstance = result.current;
+    expect(mapInstance?.setView).toHaveBeenCalledWith([city.lat, city.lng], city.zoom);
+
+    const newCity = { lat: 50.93, lng: 6.95, zoom: 10 };
+    rerender({ c: newCity });
+
+    expect(mapInstance?.setView).toHaveBeenCalledWith([newCity.lat, newCity.lng], newCity.zoom);
+  });
+});
+
+=== src/components/map/use-map.ts ===
+import { useEffect, useState, useRef } from 'react';
+import leaflet from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+
+type City = {
+  lat: number;
+  lng: number;
+  zoom: number;
+};
+
+function useMap(mapRef: React.RefObject<HTMLElement>, city: City) {
+  const [map, setMap] = useState<leaflet.Map | null>(null);
+  const isRenderedRef = useRef(false);
+
+  useEffect(() => {
+    if (mapRef.current !== null && !isRenderedRef.current) {
+      const instance = leaflet.map(mapRef.current, {
+        center: {
+          lat: city.lat,
+          lng: city.lng,
+        },
+        zoom: city.zoom,
+      });
+
+      leaflet
+        .tileLayer(
+          'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+          {
+            attribution:
+              '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
+          }
+        )
+        .addTo(instance);
+
+      setMap(instance);
+      isRenderedRef.current = true;
+    }
+  }, [mapRef, city]);
+
+  useEffect(() => {
+    if (map) {
+      map.setView([city.lat, city.lng], city.zoom);
+    }
+  }, [map, city.lat, city.lng, city.zoom]);
+
+  return map;
+}
+
+export default useMap;
+
+=== src/components/offers-list/offers-list.test.tsx ===
+import { describe, it, expect } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { Provider } from 'react-redux';
+import { MemoryRouter } from 'react-router-dom';
+import { configureStore } from '@reduxjs/toolkit';
+import OffersList from './offers-list';
+import { reducer } from '../../store/reducer';
+import type { Offer } from '../../store/types';
+
+const makeOffer = (id: string): Offer => ({
+  id,
+  title: `Offer ${id}`,
+  type: 'apartment',
+  price: 100,
+  previewImage: 'img.jpg',
+  city: { name: 'Paris', location: { latitude: 0, longitude: 0, zoom: 12 } },
+  location: { latitude: 0, longitude: 0, zoom: 12 },
+  isFavorite: false,
+  isPremium: false,
+  rating: 4.5,
+});
+
+const renderList = (offers: Offer[], props: Partial<React.ComponentProps<typeof OffersList>> = {}) => {
+  const store = configureStore({ reducer });
+  return render(
+    <Provider store={store}>
+      <MemoryRouter>
+        <OffersList offers={offers} {...props} />
+      </MemoryRouter>
+    </Provider>
+  );
+};
+
+describe('OffersList', () => {
+  it('should render all offers', () => {
+    renderList([makeOffer('1'), makeOffer('2')]);
+    expect(screen.getByText('Offer 1')).toBeInTheDocument();
+    expect(screen.getByText('Offer 2')).toBeInTheDocument();
+  });
+
+  it('should render empty container when no offers', () => {
+    const { container } = renderList([]);
+    const list = container.querySelector('.places__list');
+    expect(list).toBeInTheDocument();
+    expect(list?.children).toHaveLength(0);
+  });
+
+  it('should apply custom listClassName', () => {
+    const { container } = renderList([makeOffer('1')], {
+      listClassName: 'custom-class',
+    });
+    expect(container.querySelector('.custom-class')).toBeInTheDocument();
+  });
+
+  it('should render with near-places variant', () => {
+    const { container } = renderList([makeOffer('1')], {
+      variant: 'near-places',
+    });
+    expect(container.querySelector('.near-places__card')).toBeInTheDocument();
+  });
+});
+
+=== src/components/offers-list/offers-list.tsx ===
+import Card from '../card/card';
+import type { Offer } from '../../store/types';
+import { memo, useCallback } from 'react';
+
+type OffersListProps = {
+  offers: Offer[];
+  onCardHover?: (id: string | null) => void;
+  variant?: 'cities' | 'near-places';
+  listClassName?: string;
+};
+
+function OffersList({
+  offers,
+  onCardHover,
+  variant = 'cities',
+  listClassName = 'cities__places-list places__list tabs__content',
+}: OffersListProps): JSX.Element {
+  const handleMouseLeave = useCallback(() => {
+    onCardHover?.(null);
+  }, [onCardHover]);
+
+  return (
+    <div className={listClassName}>
+      {offers.map((offer) => (
+        <Card
+          key={offer.id}
+          offer={offer}
+          variant={variant}
+          onMouseEnter={onCardHover}
+          onMouseLeave={handleMouseLeave}
+        />
+      ))}
+    </div>
+  );
+}
+
+const MemoizedOffersList = memo(OffersList);
+export default MemoizedOffersList;
+
+
+=== src/components/private-route/private-route.test.tsx ===
+import { describe, it, expect } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { MemoryRouter, Routes, Route } from 'react-router-dom';
+import { Provider } from 'react-redux';
+import { configureStore } from '@reduxjs/toolkit';
+import PrivateRoute from './private-route';
+import { reducer } from '../../store/reducer';
+import { AppRoute } from '../../const';
+
+const renderWithStatus = (
+  status: 'AUTH' | 'NO_AUTH' | 'UNKNOWN',
+  initialPath = AppRoute.Favorites
+) => {
+  const store = configureStore({
+    reducer,
+    preloadedState: {
+      user: { authorizationStatus: status, userEmail: null },
+    },
+  });
+
+  return render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={[initialPath]}>
+        <Routes>
+          <Route path={AppRoute.Login} element={<div>LoginPage</div>} />
+          <Route
+            path={AppRoute.Favorites}
+            element={
+              <PrivateRoute>
+                <div>SecretFavorites</div>
+              </PrivateRoute>
+            }
+          />
+        </Routes>
+      </MemoryRouter>
+    </Provider>
+  );
+};
+
+describe('PrivateRoute', () => {
+  it('should render spinner when status is UNKNOWN', () => {
+    renderWithStatus('UNKNOWN');
+    expect(screen.getByText('Loading...')).toBeInTheDocument();
+  });
+
+  it('should render children when status is AUTH', () => {
+    renderWithStatus('AUTH');
+    expect(screen.getByText('SecretFavorites')).toBeInTheDocument();
+  });
+
+  it('should redirect to login when status is NO_AUTH', () => {
+    renderWithStatus('NO_AUTH');
+    expect(screen.getByText('LoginPage')).toBeInTheDocument();
+    expect(screen.queryByText('SecretFavorites')).not.toBeInTheDocument();
+  });
+});
+
+=== src/components/private-route/private-route.tsx ===
+import { Navigate } from 'react-router-dom';
+import { AppRoute } from '../../const';
+import { useAppSelector } from '../../hooks';
+import Spinner from '../spinner/spinner';
+import { selectAuthorizationStatus } from '../../store/selectors';
+
+type PrivateRouteProps = {
+  children: JSX.Element;
+};
+
+function PrivateRoute({ children }: PrivateRouteProps): JSX.Element {
+  const authorizationStatus = useAppSelector(selectAuthorizationStatus);
+
+  if (authorizationStatus === 'UNKNOWN') {
+    return <Spinner />;
+  }
+
+  return authorizationStatus === 'AUTH' ? children : <Navigate to={AppRoute.Login} />;
+}
+
+export default PrivateRoute;
+
+=== src/components/review/review.test.tsx ===
+import { describe, it, expect } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import Review from './review';
+import type { Review as ReviewType } from '../../store/types';
+
+const makeReview = (): ReviewType => ({
+  id: '1',
+  date: '2024-03-15T12:00:00.000Z',
+  user: { name: 'Alice', avatarUrl: 'a.jpg', isPro: true },
+  comment: 'Great place!',
+  rating: 5,
+});
+
+describe('Review', () => {
+  it('should render user name and comment', () => {
+    render(<Review review={makeReview()} />);
+    expect(screen.getByText('Alice')).toBeInTheDocument();
+    expect(screen.getByText('Great place!')).toBeInTheDocument();
+  });
+
+  it('should render formatted date', () => {
+    render(<Review review={makeReview()} />);
+    expect(screen.getByText(/March 2024/)).toBeInTheDocument();
+  });
+});
+
+=== src/components/review/review.tsx ===
+import type { Review as ReviewType } from '../../store/types';
+import { MAX_RATING } from '../../const';
+
+type ReviewProps = {
+    review: ReviewType;
+};
+
+function Review({ review }: ReviewProps): JSX.Element {
+  return (
+    <li className="reviews__item">
+      <div className="reviews__user user">
+        <div className="reviews__avatar-wrapper user__avatar-wrapper">
+          <img
+            className="reviews__avatar user__avatar"
+            src={review.user.avatarUrl}
+            width="54"
+            height="54"
+            alt="Reviews avatar"
+          />
+        </div>
+        <span className="reviews__user-name">{review.user.name}</span>
+      </div>
+      <div className="reviews__info">
+        <div className="reviews__rating rating">
+          <div className="reviews__stars rating__stars">
+            <span style={{ width: `${(Math.round(review.rating) / MAX_RATING) * 100}%` }}></span>
+            <span className="visually-hidden">Rating</span>
+          </div>
+        </div>
+        <p className="reviews__text">{review.comment}</p>
+        <time className="reviews__time" dateTime={review.date}>
+          {new Date(review.date).toLocaleString('en-US', {
+            month: 'long',
+            year: 'numeric',
+          })}
+        </time>
+      </div>
+    </li>
+  );
+}
+
+export default Review;
+
+=== src/components/reviews-list/reviews-list.test.tsx ===
+import { describe, it, expect } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import ReviewsList from './reviews-list';
+import type { Review } from '../../store/types';
+
+const makeReview = (id: string, comment: string): Review => ({
+  id,
+  date: '2024-01-01',
+  user: { name: `User ${id}`, avatarUrl: 'a.jpg', isPro: false },
+  comment,
+  rating: 5,
+});
+
+describe('ReviewsList', () => {
+  it('should render amount and comments', () => {
+    render(
+      <ReviewsList
+        reviews={[makeReview('1', 'First'), makeReview('2', 'Second')]}
+      />
+    );
+    expect(screen.getByText('2')).toBeInTheDocument();
+    expect(screen.getByText('First')).toBeInTheDocument();
+    expect(screen.getByText('Second')).toBeInTheDocument();
+  });
+
+  it('should render 0 when no reviews', () => {
+    render(<ReviewsList reviews={[]} />);
+    expect(screen.getByText('0')).toBeInTheDocument();
+  });
+});
+
+=== src/components/reviews-list/reviews-list.tsx ===
+import Review from '../review/review';
+import type { Review as ReviewType } from '../../store/types';
+import { MAX_REVIEWS } from '../../const';
+
+type ReviewsListProps = {
+  reviews: ReviewType[];
+};
+
+function ReviewsList({ reviews }: ReviewsListProps): JSX.Element {
+  return (
+    <>
+      <h2 className="reviews__title">
+        Reviews &middot;{' '}
+        <span className="reviews__amount">{reviews.length}</span>
+      </h2>
+      <ul className="reviews__list">
+        {reviews.slice(0, MAX_REVIEWS).map((review) => (
+          <Review key={review.id} review={review} />
+        ))}
+      </ul>
+    </>
+  );
+}
+
+export default ReviewsList;
+
+=== src/components/sorting/sorting.test.tsx ===
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import Sorting from './sorting';
+import { SortType } from '../../const';
+
+describe('Sorting', () => {
+  it('should render active sort type', () => {
+    const { container } = render(
+      <Sorting activeSort={SortType.Popular} onSortChange={vi.fn()} />
+    );
+    const current = container.querySelector('.places__sorting-type');
+    expect(current).toHaveTextContent(SortType.Popular);
+  });
+
+  it('should render all sort options', () => {
+    render(<Sorting activeSort={SortType.Popular} onSortChange={vi.fn()} />);
+    expect(screen.getByText(SortType.PriceLowToHigh)).toBeInTheDocument();
+    expect(screen.getByText(SortType.PriceHighToLow)).toBeInTheDocument();
+    expect(screen.getByText(SortType.TopRatedFirst)).toBeInTheDocument();
+  });
+
+  it('should mark active option', () => {
+    const { container } = render(
+      <Sorting activeSort={SortType.TopRatedFirst} onSortChange={vi.fn()} />
+    );
+    const active = container.querySelector('.places__option--active');
+    expect(active).toHaveTextContent(SortType.TopRatedFirst);
+  });
+});
+
+=== src/components/sorting/sorting.tsx ===
+import { memo, useState } from 'react';
+import { SortType, SortTypeValue } from '../../const';
+
+type SortingProps = {
+  activeSort: SortTypeValue;
+  onSortChange: (sort: SortTypeValue) => void;
+};
+
+const SORT_OPTIONS: SortTypeValue[] = [
+  SortType.Popular,
+  SortType.PriceLowToHigh,
+  SortType.PriceHighToLow,
+  SortType.TopRatedFirst,
+];
+
+function Sorting({ activeSort, onSortChange }: SortingProps): JSX.Element {
+  const [isOpen, setIsOpen] = useState(false);
+
+  const handleSelect = (sort: SortTypeValue) => {
+    onSortChange(sort);
+    setIsOpen(false);
+  };
+
+  return (
+    <form className="places__sorting" action="#" method="get">
+      <span className="places__sorting-caption">Sort by</span>
+      <span
+        className="places__sorting-type"
+        tabIndex={0}
+        onClick={() => setIsOpen((prev) => !prev)}
+      >
+        {activeSort}
+        <svg className="places__sorting-arrow" width="7" height="4">
+          <use xlinkHref="#icon-arrow-select"></use>
+        </svg>
+      </span>
+      <ul
+        className={`places__options places__options--custom${
+          isOpen ? ' places__options--opened' : ''
+        }`}
+      >
+        {SORT_OPTIONS.map((option) => (
+          <li
+            key={option}
+            className={`places__option${
+              option === activeSort ? ' places__option--active' : ''
+            }`}
+            tabIndex={0}
+            onClick={() => handleSelect(option)}
+          >
+            {option}
+          </li>
+        ))}
+      </ul>
+    </form>
+  );
+}
+
+const MemoizedSorting = memo(Sorting);
+export default MemoizedSorting;
+
+=== src/components/spinner/spinner.css ===
+.spinner-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  background-color: rgba(255, 255, 255, 0.85);
+  z-index: 9999;
+  backdrop-filter: blur(4px);
+}
+
+.spinner {
+  position: relative;
+  width: 80px;
+  height: 80px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.spinner__ring {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  border: 4px solid transparent;
+  border-top-color: #1ad6ad;
+  border-radius: 50%;
+  animation: spin 1.2s cubic-bezier(0.5, 0, 0.5, 1) infinite;
+}
+
+.spinner__ring--inner {
+  width: 60%;
+  height: 60%;
+  border-top-color: #fc6464;
+  animation-direction: reverse;
+  animation-duration: 0.8s;
+}
+
+.spinner__text {
+  margin-top: 24px;
+  font-size: 18px;
+  font-weight: 500;
+  color: #4481c3;
+  letter-spacing: 1px;
+  animation: pulse 1.5s ease-in-out infinite;
+}
+
+/* Анимации */
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 0.6; }
+  50% { opacity: 1; }
+}
+
+=== src/components/spinner/spinner.test.tsx ===
+import { describe, it, expect } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import Spinner from './spinner';
+
+describe('Spinner', () => {
+  it('should render loading text', () => {
+    render(<Spinner />);
+    expect(screen.getByText('Loading...')).toBeInTheDocument();
+  });
+});
+
+=== src/components/spinner/spinner.tsx ===
+import './spinner.css';
+
+function Spinner(): JSX.Element {
+  return (
+    <div className="spinner-overlay">
+      <div className="spinner">
+        <div className="spinner__ring"></div>
+        <div className="spinner__ring spinner__ring--inner"></div>
+      </div>
+      <p className="spinner__text">Loading...</p>
+    </div>
+  );
+}
+
+export default Spinner;
+
+=== src/const.ts ===
+export enum AppRoute {
+  Main = '/',
+  Login = '/login',
+  Favorites = '/favorites',
+  Offer = '/offer/:id',
+}
+
+export const CITIES = [
+  'Paris',
+  'Cologne',
+  'Brussels',
+  'Amsterdam',
+  'Hamburg',
+  'Dusseldorf',
+] as const;
+
+export const SortType = {
+  Popular: 'Popular',
+  PriceLowToHigh: 'Price: low to high',
+  PriceHighToLow: 'Price: high to low',
+  TopRatedFirst: 'Top rated first',
+} as const;
+
+export type SortTypeValue = typeof SortType[keyof typeof SortType];
+
+export const OFFER_TYPE_LABELS: Record<string, string> = {
+  apartment: 'Apartment',
+  room: 'Room',
+  house: 'House',
+  hotel: 'Hotel',
+};
+
+export const MAX_OFFER_IMAGES = 6;
+export const MAX_NEARBY_OFFERS = 3;
+export const MAX_REVIEWS = 10;
+export const MAX_RATING = 5;
+
+=== src/hooks/index.ts ===
+import { TypedUseSelectorHook, useDispatch, useSelector } from 'react-redux';
+import type { RootState, AppDispatch } from '../store';
+
+export const useAppDispatch = () => useDispatch<AppDispatch>();
+export const useAppSelector: TypedUseSelectorHook<RootState> = useSelector;
+
+=== src/index.tsx ===
+import React from 'react';
+import ReactDOM from 'react-dom/client';
+import App from './components/app/app';
+import { Provider } from 'react-redux';
+import { store } from './store';
+
+const root = ReactDOM.createRoot(
+  document.getElementById('root') as HTMLElement
+);
+
+root.render(
+  <React.StrictMode>
+    <Provider store={store}>
+      <App />
+    </Provider>
+  </React.StrictMode>
+);
+
+=== src/pages/favorites-page/favorites-page.test.tsx ===
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { Provider } from 'react-redux';
+import { MemoryRouter } from 'react-router-dom';
+import { configureStore } from '@reduxjs/toolkit';
+import FavoritesPage from './favorites-page';
+import { reducer } from '../../store/reducer';
+import type { Offer } from '../../store/types';
+
+vi.mock('../../store/favorite-thunk', () => ({
+  fetchFavorites: vi.fn(() => ({ type: 'favorites/fetch/mock' })),
+}));
+vi.mock('../../components/header/header', () => ({
+  default: () => <div>Header</div>,
+}));
+
+const makeOffer = (id: string, city = 'Paris'): Offer => ({
+  id,
+  title: `Offer ${id}`,
+  type: 'apartment',
+  price: 100,
+  previewImage: 'img.jpg',
+  city: { name: city, location: { latitude: 0, longitude: 0, zoom: 12 } },
+  location: { latitude: 0, longitude: 0, zoom: 12 },
+  isFavorite: true,
+  isPremium: false,
+  rating: 4.5,
+});
+
+const renderFavorites = (favorites: Offer[]) => {
+  const store = configureStore({
+    reducer,
+    preloadedState: {
+      offers: { city: 'Paris', offers: [], isOffersLoading: false, favorites },
+    },
+  });
+  return render(
+    <Provider store={store}>
+      <MemoryRouter>
+        <FavoritesPage />
+      </MemoryRouter>
+    </Provider>
+  );
+};
+
+describe('FavoritesPage', () => {
+  it('should render empty state', () => {
+    renderFavorites([]);
+    expect(screen.getByText(/Nothing yet saved/)).toBeInTheDocument();
+  });
+
+  it('should render favorites grouped by city', () => {
+    renderFavorites([makeOffer('1', 'Paris'), makeOffer('2', 'Amsterdam')]);
+    expect(screen.getByText('Saved listing')).toBeInTheDocument();
+    expect(screen.getByText('Paris')).toBeInTheDocument();
+    expect(screen.getByText('Amsterdam')).toBeInTheDocument();
+    expect(screen.getByText('Offer 1')).toBeInTheDocument();
+    expect(screen.getByText('Offer 2')).toBeInTheDocument();
+  });
+});
+
+=== src/pages/favorites-page/favorites-page.tsx ===
+import Card from '../../components/card/card';
+import type { Offer } from '../../store/types';
+import { Link } from 'react-router-dom';
+import { useAppSelector } from '../../hooks';
+import Header from '../../components/header/header';
+import { selectFavorites } from '../../store/selectors';
+
+function FavoritesPage(): JSX.Element {
+  const favorites = useAppSelector(selectFavorites);
+
+  const grouped = favorites.reduce<Record<string, Offer[]>>((acc, offer) => {
+    const city = offer.city.name;
+    if (!acc[city]) {
+      acc[city] = [];
+    }
+    acc[city].push(offer);
+    return acc;
+  }, {});
+
+  const isEmpty = favorites.length === 0;
+
+  return (
+    <div className={`page${isEmpty ? ' page--favorites-empty' : ''}`}>
+      <Header />
+
+      <main className={`page__main page__main--favorites${isEmpty ? ' page__main--favorites-empty' : ''}`}>
+        <div className="page__favorites-container container">
+          {isEmpty ? (
+            <section className="favorites favorites--empty">
+              <h1 className="visually-hidden">Favorites (empty)</h1>
+              <div className="favorites__status-wrapper">
+                <b className="favorites__status">Nothing yet saved.</b>
+                <p className="favorites__status-description">
+                  Save properties to narrow down search or plan your future trips.
+                </p>
+              </div>
+            </section>
+          ) : (
+            <section className="favorites">
+              <h1 className="favorites__title">Saved listing</h1>
+              <ul className="favorites__list">
+                {Object.entries(grouped).map(([city, cityOffers]) => (
+                  <li className="favorites__locations-items" key={city}>
+                    <div className="favorites__locations locations locations--current">
+                      <div className="locations__item">
+                        <span className="locations__item-link">
+                          <span>{city}</span>
+                        </span>
+                      </div>
+                    </div>
+                    <div className="favorites__places">
+                      {cityOffers.map((offer) => (
+                        <Card key={offer.id} offer={offer} variant="favorites" />
+                      ))}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
+      </main>
+
+      <footer className={`footer${isEmpty ? '' : ' container'}`}>
+        <Link className="footer__logo-link" to="/">
+          <img className="footer__logo" src="img/logo.svg" alt="6 cities logo" width="64" height="33"/>
+        </Link>
+      </footer>
+    </div>
+  );
+}
+
+export default FavoritesPage;
+
+=== src/pages/login-page/login-page.test.tsx ===
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Provider } from 'react-redux';
+import { MemoryRouter } from 'react-router-dom';
+import { configureStore } from '@reduxjs/toolkit';
+import type { AxiosInstance } from 'axios';
+import LoginPage from './login-page';
+import { reducer } from '../../store/reducer';
+import { CITIES } from '../../const';
+
+const makeMockApi = (overrides: Record<string, unknown> = {}): AxiosInstance =>
+  ({
+    get: vi.fn().mockResolvedValue({ data: [] }),
+    post: vi.fn().mockResolvedValue({
+      data: { email: 'test@example.com', token: 't', name: 'U', avatarUrl: '', isPro: false },
+    }),
+    delete: vi.fn().mockResolvedValue({ data: null }),
+    ...overrides,
+  } as unknown as AxiosInstance);
+
+const renderLogin = () => {
+  const store = configureStore({
+    reducer,
+    middleware: (getDefaultMiddleware) =>
+      getDefaultMiddleware({ thunk: { extraArgument: makeMockApi() } }),
+  });
+  return render(
+    <Provider store={store}>
+      <MemoryRouter>
+        <LoginPage />
+      </MemoryRouter>
+    </Provider>
+  );
+};
+
+describe('LoginPage', () => {
+  it('should disable submit with invalid password', async () => {
+    renderLogin();
+    const user = userEvent.setup();
+
+    await user.type(screen.getByPlaceholderText('Email'), 'test@example.com');
+    await user.type(screen.getByPlaceholderText('Password'), 'abc');
+
+    expect(screen.getByRole('button', { name: /sign in/i })).toBeDisabled();
+  });
+
+  it('should enable submit with valid email and password', async () => {
+    renderLogin();
+    const user = userEvent.setup();
+
+    await user.type(screen.getByPlaceholderText('Email'), 'test@example.com');
+    await user.type(screen.getByPlaceholderText('Password'), 'abc123');
+
+    expect(screen.getByRole('button', { name: /sign in/i })).toBeEnabled();
+  });
+
+  it('should dispatch login on submit', async () => {
+    const api = makeMockApi();
+    const store = configureStore({
+      reducer,
+      middleware: (getDefaultMiddleware) =>
+        getDefaultMiddleware({ thunk: { extraArgument: api } }),
+    });
+    render(
+      <Provider store={store}>
+        <MemoryRouter>
+          <LoginPage />
+        </MemoryRouter>
+      </Provider>
+    );
+    const user = userEvent.setup();
+
+    await user.type(screen.getByPlaceholderText('Email'), 'test@example.com');
+    await user.type(screen.getByPlaceholderText('Password'), 'abc123');
+    await user.click(screen.getByRole('button', { name: /sign in/i }));
+
+    expect(api.post).toHaveBeenCalledWith('/login', {
+      email: 'test@example.com',
+      password: 'abc123',
+    });
+  });
+
+  it('should change city and navigate to main on random city click', async () => {
+    const store = configureStore({
+      reducer,
+      middleware: (getDefaultMiddleware) =>
+        getDefaultMiddleware({ thunk: { extraArgument: makeMockApi() } }),
+    });
+    render(
+      <Provider store={store}>
+        <MemoryRouter>
+          <LoginPage />
+        </MemoryRouter>
+      </Provider>
+    );
+    const user = userEvent.setup();
+    const cityLink = screen.getByRole('link', { name: /Paris|Cologne|Brussels|Amsterdam|Hamburg|Dusseldorf/ });
+    await user.click(cityLink);
+    const state = store.getState();
+    expect(CITIES).toContain(state.offers.city);
+  });
+});
+
+=== src/pages/login-page/login-page.tsx ===
+import { useState, FormEvent, ChangeEvent, useEffect } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useAppDispatch, useAppSelector } from '../../hooks';
+import { login } from '../../store/user-thunk';
+import { CITIES, AppRoute } from '../../const';
+import { selectAuthorizationStatus } from '../../store/selectors';
+import { changeCity } from '../../store/slices';
+
+const PASSWORD_PATTERN = /^(?=.*[A-Za-z])(?=.*\d).+$/;
+
+function LoginPage(): JSX.Element {
+
+  const dispatch = useAppDispatch();
+  const navigate = useNavigate();
+
+  const [formData, setFormData] = useState({
+    email: '',
+    password: '',
+  });
+  const [error, setError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const handleSubmit = (evt: FormEvent<HTMLFormElement>) => {
+    evt.preventDefault();
+    setError(null);
+    setIsSubmitting(true);
+    void (async () => {
+      const result = await dispatch(login({
+        email: formData.email,
+        password: formData.password
+      }));
+      setIsSubmitting(false);
+      if (login.fulfilled.match(result)) {
+        navigate(AppRoute.Main);
+      } else {
+        setError(String(result.payload ?? 'Login failed'));
+      }
+    })();
+  };
+
+  const authorizationStatus = useAppSelector(selectAuthorizationStatus);
+
+  useEffect(() => {
+    if (authorizationStatus === 'AUTH') {
+      navigate(AppRoute.Main);
+    }
+  }, [authorizationStatus, navigate]);
+
+  const isPasswordValid = PASSWORD_PATTERN.test(formData.password);
+  const isSubmitDisabled = !formData.email || !isPasswordValid || isSubmitting;
+
+  const handleChange = (evt: ChangeEvent<HTMLInputElement>) => {
+    const { name, value } = evt.target;
+    setFormData((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const [randomCity] = useState(() => CITIES[Math.floor(Math.random() * CITIES.length)]);
+
+  return (
+    <div className="page page--gray page--login">
+      <header className="header">
+        <div className="container">
+          <div className="header__wrapper">
+            <div className="header__left">
+              <Link className="header__logo-link header__logo-link--active" to="/">
+                <img className="header__logo" src="img/logo.svg" alt="6 cities logo" width="81" height="41"/>
+              </Link>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main className="page__main page__main--login">
+        <div className="page__login-container container">
+          <section className="login">
+            <h1 className="login__title">Sign in</h1>
+            <form className="login__form form" action="#" method="post" onSubmit={(evt) => void handleSubmit(evt)}>
+              <div className="login__input-wrapper form__input-wrapper">
+                <label className="visually-hidden">E-mail</label>
+                <input className="login__input form__input" type="email" name="email" placeholder="Email" required value={formData.email} onChange={handleChange}/>
+              </div>
+              <div className="login__input-wrapper form__input-wrapper">
+                <label className="visually-hidden">Password</label>
+                <input className="login__input form__input" type="password" name="password" placeholder="Password" required value={formData.password} onChange={handleChange}/>
+              </div>
+              {error && <p className="login__error">{error}</p>}
+              <button className="login__submit form__submit button" type="submit" disabled={isSubmitDisabled}>Sign in</button>
+            </form>
+          </section>
+          <section className="locations locations--login locations--current">
+            <div className="locations__item">
+              <Link
+                className="locations__item-link"
+                to="/"
+                onClick={() => dispatch(changeCity(randomCity))}
+              >
+                <span>{randomCity}</span>
+              </Link>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  );
+}
+
+export default LoginPage;
+
+=== src/pages/main-page/main-page.test.tsx ===
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Provider } from 'react-redux';
+import { MemoryRouter } from 'react-router-dom';
+import { configureStore } from '@reduxjs/toolkit';
+import MainPage from './main-page';
+import { reducer } from '../../store/reducer';
+import type { Offer } from '../../store/types';
+
+vi.mock('../../components/map/map', () => ({
+  default: () => <div data-testid="map" />,
+}));
+
+const makeOffer = (id: string, city = 'Paris'): Offer => ({
+  id,
+  title: `Offer ${id}`,
+  type: 'apartment',
+  price: 100,
+  previewImage: 'img.jpg',
+  city: { name: city, location: { latitude: 0, longitude: 0, zoom: 12 } },
+  location: { latitude: 0, longitude: 0, zoom: 12 },
+  isFavorite: false,
+  isPremium: false,
+  rating: 4.5,
+});
+
+const renderMain = (offers: Offer[] = [makeOffer('1')]) => {
+  const store = configureStore({
+    reducer,
+    preloadedState: {
+      offers: { city: 'Paris', offers, isOffersLoading: false, favorites: [] },
+    },
+  });
+  return render(
+    <Provider store={store}>
+      <MemoryRouter>
+        <MainPage />
+      </MemoryRouter>
+    </Provider>
+  );
+};
+
+describe('MainPage', () => {
+  it('should render spinner when loading', () => {
+    const store = configureStore({
+      reducer,
+      preloadedState: {
+        offers: { city: 'Paris', offers: [], isOffersLoading: true, favorites: [] },
+      },
+    });
+    render(
+      <Provider store={store}>
+        <MemoryRouter>
+          <MainPage />
+        </MemoryRouter>
+      </Provider>
+    );
+    expect(screen.getByText('Loading...')).toBeInTheDocument();
+  });
+
+  it('should render MainEmpty when no offers in city', () => {
+    renderMain([]);
+    expect(screen.getByText(/No places to stay available/)).toBeInTheDocument();
+  });
+
+  it('should render offers and count', () => {
+    renderMain([makeOffer('1'), makeOffer('2')]);
+    expect(screen.getByText(/2 places to stay in Paris/)).toBeInTheDocument();
+    expect(screen.getByText('Offer 1')).toBeInTheDocument();
+    expect(screen.getByText('Offer 2')).toBeInTheDocument();
+  });
+
+  it('should change city when city clicked', async () => {
+    renderMain([makeOffer('1')]);
+    const user = userEvent.setup();
+    await user.click(screen.getByText('Amsterdam'));
+    expect(screen.getByText(/0 places to stay in Amsterdam|No places to stay available/)).toBeInTheDocument();
+  });
+});
+
+=== src/pages/main-page/main-page.tsx ===
+import { useCallback, useMemo, useState } from 'react';
+import OffersList from '../../components/offers-list/offers-list';
+import Map from '../../components/map/map';
+import CitiesList from '../../components/cities-list/cities-list';
+import { useAppDispatch, useAppSelector } from '../../hooks';
+import { CITIES, SortType, SortTypeValue } from '../../const';
+import { changeCity } from '../../store/slices';
+import Sorting from '../../components/sorting/sorting';
+import Spinner from '../../components/spinner/spinner';
+import Header from '../../components/header/header';
+import { selectCity, selectIsOffersLoading, makeSelectSortedCityOffers } from '../../store/selectors';
+import MainEmpty from '../../components/main-empty/main-empty';
+
+function MainPage(): JSX.Element {
+  const dispatch = useAppDispatch();
+  const city = useAppSelector(selectCity);
+  const isOffersLoading = useAppSelector(selectIsOffersLoading);
+
+  const [activeOfferId, setActiveOfferId] = useState<string | null>(null);
+  const [activeSort, setActiveSort] = useState<SortTypeValue>(SortType.Popular);
+
+  const selectSortedOffers = useMemo(() => makeSelectSortedCityOffers(), []);
+  const sortedOffers = useAppSelector((state) => selectSortedOffers(state, activeSort));
+
+  const handleCityChange = useCallback((newCity: string) => {
+    dispatch(changeCity(newCity));
+    setActiveSort(SortType.Popular);
+  }, [dispatch]);
+
+  const handleCardHover = useCallback((id: string | null) => {
+    setActiveOfferId(id);
+  }, []);
+
+  if (isOffersLoading) {
+    return <Spinner />;
+  }
+
+  return (
+    <div className="page page--gray page--main">
+      <Header />
+
+      <main
+        className={`page__main page__main--index${
+          sortedOffers.length === 0 ? ' page__main--index-empty' : ''
+        }`}
+      >
+        <h1 className="visually-hidden">Cities</h1>
+        <div className="tabs">
+          <section className="locations container">
+            <CitiesList
+              cities={CITIES}
+              activeCity={city}
+              onCityChange={handleCityChange}
+            />
+          </section>
+        </div>
+        <div className="cities">
+          {sortedOffers.length === 0 ? (
+            <MainEmpty city={city} />
+          ) : (
+            <div className="cities__places-container container">
+              <section className="cities__places places">
+                <h2 className="visually-hidden">Places</h2>
+                <b className="places__found">{sortedOffers.length} place{sortedOffers.length === 1 ? '' : 's'} to stay in {city}</b>
+                <Sorting activeSort={activeSort} onSortChange={setActiveSort} />
+                <OffersList
+                  offers={sortedOffers}
+                  onCardHover={handleCardHover}
+                />
+              </section>
+              <div className="cities__right-section">
+                <section className="cities__map map">
+                  <Map
+                    offers={sortedOffers}
+                    city={city}
+                    activeOfferId={activeOfferId}
+                  />
+                </section>
+              </div>
+            </div>
+          )}
+        </div>
+      </main>
+    </div>
+  );
+}
+
+export default MainPage;
+
+=== src/pages/not-found-page/not-found-page.test.tsx ===
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { Provider } from 'react-redux';
+import { MemoryRouter } from 'react-router-dom';
+import { configureStore } from '@reduxjs/toolkit';
+import NotFoundPage from './not-found-page';
+import { reducer } from '../../store/reducer';
+
+vi.mock('../../components/header/header', () => ({
+  default: () => <div>Header</div>,
+}));
+
+describe('NotFoundPage', () => {
+  it('should render 404 and link to main', () => {
+    const store = configureStore({ reducer });
+    render(
+      <Provider store={store}>
+        <MemoryRouter>
+          <NotFoundPage />
+        </MemoryRouter>
+      </Provider>
+    );
+    expect(screen.getByText('404')).toBeInTheDocument();
+    expect(screen.getByText('Page not found')).toBeInTheDocument();
+  });
+});
+
+=== src/pages/not-found-page/not-found-page.tsx ===
+import { Link } from 'react-router-dom';
+import Header from '../../components/header/header';
+
+function NotFoundPage(): JSX.Element {
+  return (
+    <div className="page page--gray page--main">
+      <Header />
+      <main className="page__main" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 'calc(100vh - 100px)' }}>
+        <div
+          style={{
+            textAlign: 'center',
+            padding: '60px 40px',
+            backgroundColor: '#ffffff',
+            borderRadius: '16px',
+            boxShadow: '0 20px 40px rgba(0, 0, 0, 0.08)',
+            maxWidth: '520px',
+            width: '100%',
+            margin: '20px'
+          }}
+        >
+          <h1
+            style={{
+              fontSize: '140px',
+              fontWeight: 800,
+              lineHeight: 1,
+              margin: '0 0 20px 0',
+              color: '#4481c3',
+              textShadow: '4px 4px 0 rgba(68, 129, 195, 0.15)',
+              fontFamily: 'Rubik, sans-serif',
+              letterSpacing: '-2px'
+            }}
+          >
+            404
+          </h1>
+          <h2
+            style={{
+              fontSize: '28px',
+              fontWeight: 700,
+              color: '#1a1a1a',
+              margin: '0 0 15px 0',
+              fontFamily: 'Rubik, sans-serif'
+            }}
+          >
+            Page not found
+          </h2>
+          <p
+            style={{
+              fontSize: '16px',
+              color: '#666666',
+              margin: '0 0 35px 0',
+              lineHeight: 1.5,
+              fontFamily: 'Rubik, sans-serif'
+            }}
+          >
+            The page you are looking for might have been removed, had its name changed, or is temporarily unavailable.
+          </p>
+          <Link
+            to="/"
+            className="button"
+            style={{
+              display: 'inline-block',
+              padding: '16px 32px',
+              backgroundColor: '#4481c3',
+              color: '#ffffff',
+              borderRadius: '8px',
+              textDecoration: 'none',
+              fontWeight: 600,
+              fontSize: '16px',
+              transition: 'background-color 0.2s',
+              fontFamily: 'Rubik, sans-serif',
+              border: 'none',
+              cursor: 'pointer'
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.backgroundColor = '#3466a1';
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.backgroundColor = '#4481c3';
+            }}
+          >
+            Go to main page
+          </Link>
+        </div>
+      </main>
+    </div>
+  );
+}
+
+export default NotFoundPage;
+
+=== src/pages/offer-page/offer-page.test.tsx ===
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { Provider } from 'react-redux';
+import { MemoryRouter, Routes, Route } from 'react-router-dom';
+import { configureStore } from '@reduxjs/toolkit';
+import OfferPage from './offer-page';
+import { reducer } from '../../store/reducer';
+import type { OfferDetails } from '../../store/types';
+
+vi.mock('../../components/map/map', () => ({ default: () => <div /> }));
+vi.mock('../../components/comment-form/comment-form', () => ({ default: () => <div /> }));
+vi.mock('../../store/offer-thunk', () => ({
+  fetchOfferData: vi.fn(() => ({ type: 'offer/fetchData/mock' })),
+  postComment: vi.fn(),
+}));
+
+const offer: OfferDetails = {
+  id: '1',
+  title: 'Offer title',
+  type: 'apartment',
+  price: 100,
+  previewImage: 'img.jpg',
+  city: { name: 'Paris', location: { latitude: 0, longitude: 0, zoom: 12 } },
+  location: { latitude: 0, longitude: 0, zoom: 12 },
+  isFavorite: false,
+  isPremium: false,
+  rating: 4.5,
+  description: 'desc',
+  bedrooms: 2,
+  goods: ['wifi'],
+  host: { name: 'Host', avatarUrl: 'a.jpg', isPro: false },
+  images: ['1.jpg'],
+  maxAdults: 4,
+};
+
+const renderOfferPage = (offerState: OfferDetails | null = offer) => {
+  const store = configureStore({
+    reducer,
+    preloadedState: {
+      offer: {
+        offer: offerState,
+        nearbyOffers: [],
+        comments: [],
+        isOfferLoading: false,
+        isCommentSending: false,
+      },
+      user: { authorizationStatus: 'AUTH', userEmail: 'a@b.c' },
+      offers: {
+        city: 'Paris',
+        offers: [],
+        isOffersLoading: false,
+        favorites: [],
+      },
+    },
+  });
+  return render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={['/offer/1']}>
+        <Routes>
+          <Route path="/offer/:id" element={<OfferPage />} />
+        </Routes>
+      </MemoryRouter>
+    </Provider>
+  );
+};
+
+describe('OfferPage', () => {
+  it('should render offer title and details', () => {
+    renderOfferPage();
+    expect(screen.getByText('Offer title')).toBeInTheDocument();
+    expect(screen.getByText('desc')).toBeInTheDocument();
+    expect(screen.getByText('Host')).toBeInTheDocument();
+  });
+
+  it('should render NotFoundPage if offer is null', () => {
+    renderOfferPage(null);
+    expect(screen.getByText('404')).toBeInTheDocument();
+  });
+
+  it('should mark bookmark button active when offer.isFavorite is true', () => {
+    const favoriteOffer: OfferDetails = { ...offer, isFavorite: true };
+    const { container } = renderOfferPage(favoriteOffer);
+    const button = container.querySelector('.offer__bookmark-button');
+    expect(button).toHaveClass('offer__bookmark-button--active');
+  });
+
+  it('should not mark bookmark button active when offer.isFavorite is false', () => {
+    const { container } = renderOfferPage({ ...offer, isFavorite: false });
+    const button = container.querySelector('.offer__bookmark-button');
+    expect(button).not.toHaveClass('offer__bookmark-button--active');
+  });
+});
+
+=== src/pages/offer-page/offer-page.tsx ===
+import { useEffect } from 'react';
+import { useParams } from 'react-router-dom';
+import NotFoundPage from '../not-found-page/not-found-page';
+import CommentForm from '../../components/comment-form/comment-form';
+import ReviewsList from '../../components/reviews-list/reviews-list';
+import OffersList from '../../components/offers-list/offers-list';
+import Map from '../../components/map/map';
+import { useAppSelector, useAppDispatch } from '../../hooks';
+import Spinner from '../../components/spinner/spinner';
+import { fetchOfferData } from '../../store/offer-thunk';
+import { OFFER_TYPE_LABELS, MAX_OFFER_IMAGES, MAX_NEARBY_OFFERS, MAX_RATING } from '../../const';
+import Header from '../../components/header/header';
+import { selectOffer, selectNearbyOffers, selectComments, selectIsOfferLoading, selectAuthorizationStatus } from '../../store/selectors';
+import { useNavigate } from 'react-router-dom';
+import { toggleFavorite } from '../../store/favorite-thunk';
+import { AppRoute } from '../../const';
+
+function OfferPage(): JSX.Element {
+  const { id } = useParams<{ id: string }>();
+  const dispatch = useAppDispatch();
+
+  const offer = useAppSelector(selectOffer);
+  const nearbyOffers = useAppSelector(selectNearbyOffers);
+  const comments = useAppSelector(selectComments);
+  const isOfferLoading = useAppSelector(selectIsOfferLoading);
+  const authorizationStatus = useAppSelector(selectAuthorizationStatus);
+
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (id) {
+      dispatch(fetchOfferData(id));
+    }
+  }, [id, dispatch]);
+
+  if (isOfferLoading && !offer) {
+    return <Spinner />;
+  }
+
+  if (!offer) {
+    return <NotFoundPage />;
+  }
+
+  const isFavorite = offer.isFavorite;
+  const isAuth = authorizationStatus === 'AUTH';
+
+  const handleOfferFavoriteClick = () => {
+    if (!isAuth) {
+      navigate(AppRoute.Login);
+      return;
+    }
+    dispatch(toggleFavorite({ id: offer.id, status: isFavorite ? 0 : 1 }));
+  };
+
+  return (
+    <div className="page">
+      <Header />
+
+      <main className="page__main page__main--offer">
+        <section className="offer">
+          <div className="offer__gallery-container container">
+            <div className="offer__gallery">
+              {offer.images.slice(0, MAX_OFFER_IMAGES).map((src) => (
+                <div className="offer__image-wrapper" key={src}>
+                  <img className="offer__image" src={src} alt="Photo studio" />
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="offer__container container">
+            <div className="offer__wrapper">
+              {offer.isPremium && (
+                <div className="offer__mark">
+                  <span>Premium</span>
+                </div>
+              )}
+              <div className="offer__name-wrapper">
+                <h1 className="offer__name">{offer.title}</h1>
+                <button
+                  className={`offer__bookmark-button button${
+                    isFavorite ? ' offer__bookmark-button--active' : ''
+                  }`}
+                  type="button"
+                  onClick={handleOfferFavoriteClick}
+                >
+                  <svg className="offer__bookmark-icon" width="31" height="33">
+                    <use xlinkHref="#icon-bookmark"></use>
+                  </svg>
+                  <span className="visually-hidden">To bookmarks</span>
+                </button>
+              </div>
+              <div className="offer__rating rating">
+                <div className="offer__stars rating__stars">
+                  <span style={{ width: `${(Math.round(offer.rating) / MAX_RATING) * 100}%` }}></span>
+                  <span className="visually-hidden">Rating</span>
+                </div>
+                <span className="offer__rating-value rating__value">{offer.rating}</span>
+              </div>
+              <ul className="offer__features">
+                <li className="offer__feature offer__feature--entire">
+                  {OFFER_TYPE_LABELS[offer.type] ?? offer.type}
+                </li>
+                <li className="offer__feature offer__feature--bedrooms">
+                  {offer.bedrooms} Bedroom{offer.bedrooms > 1 ? 's' : ''}
+                </li>
+                <li className="offer__feature offer__feature--adults">
+                  Max {offer.maxAdults} adult{offer.maxAdults > 1 ? 's' : ''}
+                </li>
+              </ul>
+              <div className="offer__price">
+                <b className="offer__price-value">&euro;{offer.price}</b>
+                <span className="offer__price-text">&nbsp;night</span>
+              </div>
+              <div className="offer__description">
+                <p className="offer__text">{offer.description}</p>
+              </div>
+              <div className="offer__inside">
+                <h2 className="offer__inside-title">What&apos;s inside</h2>
+                <ul className="offer__inside-list">
+                  {offer.goods.map((item) => (
+                    <li className="offer__inside-item" key={item}>{item}</li>
+                  ))}
+                </ul>
+              </div>
+              <div className="offer__host">
+                <h2 className="offer__host-title">Meet the host</h2>
+                <div className="offer__host-user user">
+                  <div
+                    className={`offer__avatar-wrapper user__avatar-wrapper${
+                      offer.host.isPro ? ' offer__avatar-wrapper--pro' : ''
+                    }`}
+                  >
+                    <img
+                      className="offer__avatar user__avatar"
+                      src={offer.host.avatarUrl}
+                      width="74"
+                      height="74"
+                      alt="Host avatar"
+                    />
+                  </div>
+                  <span className="offer__user-name">{offer.host.name}</span>
+                  {offer.host.isPro && <span className="offer__user-status">Pro</span>}
+                </div>
+              </div>
+              <section className="offer__reviews reviews">
+                <ReviewsList reviews={comments} />
+                {isAuth && <CommentForm offerId={offer.id} />}
+              </section>
+            </div>
+          </div>
+          <section className="offer__map map">
+            <Map
+              offers={[...nearbyOffers.slice(0, MAX_NEARBY_OFFERS), offer]}
+              city={offer.city.name}
+              activeOfferId={offer.id}
+            />
+          </section>
+        </section>
+
+        {nearbyOffers.length > 0 && (
+          <div className="container">
+            <section className="near-places places">
+              <h2 className="near-places__title">Other places in the neighbourhood</h2>
+              <div className="near-places__list places__list">
+                <OffersList
+                  offers={nearbyOffers.slice(0, MAX_NEARBY_OFFERS)}
+                  variant="near-places"
+                  listClassName="near-places__list places__list"
+                />
+              </div>
+            </section>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
+
+export default OfferPage;
+
+=== src/setupTests.ts ===
+import '@testing-library/jest-dom/vitest';
+
+=== src/store/favorite-thunk.test.ts ===
+import { describe, it, expect, vi } from 'vitest';
+import { configureStore } from '@reduxjs/toolkit';
+import type { AxiosInstance } from 'axios';
+import { fetchFavorites, toggleFavorite } from './favorite-thunk';
+import { reducer } from './reducer';
+import type { Offer } from './types';
+
+const makeOffer = (id: string, isFavorite = false): Offer => ({
+  id,
+  title: `Offer ${id}`,
+  type: 'apartment',
+  price: 100,
+  previewImage: 'img.jpg',
+  city: { name: 'Paris', location: { latitude: 0, longitude: 0, zoom: 12 } },
+  location: { latitude: 0, longitude: 0, zoom: 12 },
+  isFavorite,
+  isPremium: false,
+  rating: 4.5,
+});
+
+const makeStore = (extra: AxiosInstance) =>
+  configureStore({
+    reducer,
+    middleware: (getDefaultMiddleware) =>
+      getDefaultMiddleware({
+        thunk: { extraArgument: extra },
+      }),
+  });
+
+const makeMockApi = (overrides: Partial<AxiosInstance> = {}): AxiosInstance =>
+  ({
+    get: vi.fn().mockResolvedValue({ data: [] }),
+    post: vi.fn().mockResolvedValue({ data: {} }),
+    delete: vi.fn().mockResolvedValue({ data: null }),
+    ...overrides,
+  } as unknown as AxiosInstance);
+
+describe('fetchFavorites thunk', () => {
+  it('should load favorites into offers.favorites', async () => {
+    const favorites = [makeOffer('1', true), makeOffer('2', true)];
+    const api = makeMockApi({
+      get: vi.fn().mockResolvedValue({ data: favorites }),
+    });
+    const store = makeStore(api);
+
+    await store.dispatch(fetchFavorites());
+
+    expect(store.getState().offers.favorites).toEqual(favorites);
+    expect(api.get).toHaveBeenCalledWith('/favorite');
+  });
+
+  it('should reject fetchFavorites on error', async () => {
+    const api = makeMockApi({
+      get: vi.fn().mockRejectedValue(new Error('Network')),
+    });
+    const store = makeStore(api);
+
+    const result = await store.dispatch(fetchFavorites());
+
+    expect(result.type).toBe('favorites/fetch/rejected');
+    expect(result.payload).toBe('Failed to load favorites');
+  });
+});
+
+describe('toggleFavorite thunk', () => {
+  it('should add offer to favorites when status is 1', async () => {
+    const offer = makeOffer('1', true);
+    const api = makeMockApi({
+      post: vi.fn().mockResolvedValue({ data: offer }),
+    });
+    const store = makeStore(api);
+
+    await store.dispatch(toggleFavorite({ id: '1', status: 1 }));
+
+    const state = store.getState();
+    expect(state.offers.favorites).toEqual([offer]);
+    expect(api.post).toHaveBeenCalledWith('/favorite/1/1');
+  });
+
+  it('should remove offer from favorites when status is 0', async () => {
+    const offer = makeOffer('1', false);
+    const api = makeMockApi({
+      post: vi.fn().mockResolvedValue({ data: offer }),
+    });
+    const store = makeStore(api);
+
+    await store.dispatch(toggleFavorite({ id: '1', status: 0 }));
+
+    expect(store.getState().offers.favorites).toEqual([]);
+    expect(api.post).toHaveBeenCalledWith('/favorite/1/0');
+  });
+
+  it('should update nearby offers favorite status', async () => {
+    const offer = makeOffer('1', true);
+    const nearby = makeOffer('2', false);
+    const api = makeMockApi({
+      post: vi.fn().mockResolvedValue({ data: offer }),
+    });
+    const store = configureStore({
+      reducer,
+      middleware: (getDefaultMiddleware) =>
+        getDefaultMiddleware({ thunk: { extraArgument: api } }),
+      preloadedState: {
+        offer: {
+          offer: null,
+          nearbyOffers: [nearby],
+          comments: [],
+          isOfferLoading: false,
+          isCommentSending: false,
+        },
+      },
+    });
+
+    await store.dispatch(toggleFavorite({ id: '1', status: 1 }));
+    expect(store.getState().offer.nearbyOffers).toHaveLength(1);
+  });
+
+  it('should reject toggleFavorite on error', async () => {
+    const api = makeMockApi({
+      post: vi.fn().mockRejectedValue(new Error('Network')),
+    });
+    const store = makeStore(api);
+
+    const result = await store.dispatch(toggleFavorite({ id: '1', status: 1 }));
+
+    expect(result.type).toBe('favorites/toggle/rejected');
+    expect(result.payload).toBe('Failed to toggle favorite');
+  });
+});
+
+=== src/store/favorite-thunk.ts ===
+// src/store/favorite-thunk.ts
+import { createAsyncThunk } from '@reduxjs/toolkit';
+import axios from 'axios';
+import { RootState, ThunkExtraArg } from './index';
+import {
+  setFavorites,
+  updateOfferFavoriteStatus,
+  removeFavoriteOffer,
+  addFavoriteOffer,
+  updateCurrentOfferFavoriteStatus,
+  updateNearbyFavoriteStatus,
+} from './slices';
+import type { Offer } from './types';
+
+export const fetchFavorites = createAsyncThunk<
+  Offer[],
+  void,
+  { state: RootState; extra: ThunkExtraArg; rejectValue: string }
+>('favorites/fetch', async (_arg, { extra, dispatch, rejectWithValue }) => {
+  try {
+    const { data } = await extra.get<Offer[]>('/favorite');
+    dispatch(setFavorites(data));
+    return data;
+  } catch (error: unknown) {
+    if (axios.isAxiosError<{ message?: string }>(error)) {
+      return rejectWithValue(
+        error.response?.data?.message ?? 'Failed to load favorites'
+      );
+    }
+    return rejectWithValue('Failed to load favorites');
+  }
+});
+
+export const toggleFavorite = createAsyncThunk<
+  void,
+  { id: string; status: number },
+  { state: RootState; extra: ThunkExtraArg; rejectValue: string }
+>('favorites/toggle', async ({ id, status }, { extra, dispatch, rejectWithValue }) => {
+  try {
+    const { data } = await extra.post<Offer>(`/favorite/${id}/${status}`);
+
+    dispatch(updateOfferFavoriteStatus({ id, isFavorite: data.isFavorite }));
+    dispatch(updateCurrentOfferFavoriteStatus(data.isFavorite));
+    dispatch(updateNearbyFavoriteStatus({ id, isFavorite: data.isFavorite }));
+
+    if (data.isFavorite) {
+      dispatch(addFavoriteOffer(data));
+    } else {
+      dispatch(removeFavoriteOffer(id));
+    }
+  } catch (error: unknown) {
+    if (axios.isAxiosError<{ message?: string }>(error)) {
+      return rejectWithValue(
+        error.response?.data?.message ?? 'Failed to toggle favorite'
+      );
+    }
+    return rejectWithValue('Failed to toggle favorite');
+  }
+});
+
+=== src/store/index.ts ===
+import { configureStore } from '@reduxjs/toolkit';
+import { reducer } from './reducer';
+import { createAPI } from '../api';
+import { AxiosInstance } from 'axios';
+
+export const api = createAPI();
+
+export const store = configureStore({
+  reducer,
+  middleware: (getDefaultMiddleware) =>
+    getDefaultMiddleware({
+      thunk: {
+        extraArgument: api,
+      },
+    }),
+});
+
+export type RootState = ReturnType<typeof store.getState>;
+export type AppDispatch = typeof store.dispatch;
+
+export type ThunkExtraArg = AxiosInstance;
+
+=== src/store/offer-thunk.test.ts ===
+import { describe, it, expect, vi } from 'vitest';
+import { configureStore } from '@reduxjs/toolkit';
+import type { AxiosInstance } from 'axios';
+import { fetchOfferData, postComment } from './offer-thunk';
+import { reducer } from './reducer';
+import type { Offer, OfferDetails, Review } from './types';
+
+const makeOffer = (id: string): Offer => ({
+  id,
+  title: `Offer ${id}`,
+  type: 'apartment',
+  price: 100,
+  previewImage: 'img.jpg',
+  city: { name: 'Paris', location: { latitude: 0, longitude: 0, zoom: 12 } },
+  location: { latitude: 0, longitude: 0, zoom: 12 },
+  isFavorite: false,
+  isPremium: false,
+  rating: 4.5,
+});
+
+const makeOfferDetails = (id: string): OfferDetails => ({
+  ...makeOffer(id),
+  description: 'desc',
+  bedrooms: 2,
+  goods: ['wifi'],
+  host: { name: 'Host', avatarUrl: 'a.jpg', isPro: false },
+  images: ['1.jpg'],
+  maxAdults: 4,
+});
+
+const makeReview = (id: string, date: string): Review => ({
+  id,
+  date,
+  user: { name: 'User', avatarUrl: 'a.jpg', isPro: false },
+  comment: 'Nice',
+  rating: 5,
+});
+
+const makeStore = (extra: AxiosInstance) =>
+  configureStore({
+    reducer,
+    middleware: (getDefaultMiddleware) =>
+      getDefaultMiddleware({
+        thunk: { extraArgument: extra },
+      }),
+  });
+
+const makeMockApi = (overrides: Record<string, unknown> = {}): AxiosInstance =>
+  ({
+    get: vi.fn().mockResolvedValue({ data: [] }),
+    post: vi.fn().mockResolvedValue({ data: {} }),
+    delete: vi.fn().mockResolvedValue({ data: null }),
+    ...overrides,
+  } as unknown as AxiosInstance);
+
+describe('fetchOfferData thunk', () => {
+  it('should load offer, nearby and sort comments by date desc', async () => {
+    const offer = makeOfferDetails('1');
+    const nearby = [makeOffer('2'), makeOffer('3')];
+    const comments = [
+      makeReview('a', '2024-01-01'),
+      makeReview('b', '2024-03-01'),
+      makeReview('c', '2024-02-01'),
+    ];
+
+    const api = makeMockApi({
+      get: vi.fn().mockImplementation((url: string) => {
+        if (url === '/offers/1') {
+          return Promise.resolve({ data: offer });
+        }
+        if (url === '/offers/1/nearby') {
+          return Promise.resolve({ data: nearby });
+        }
+        if (url === '/comments/1') {
+          return Promise.resolve({ data: comments });
+        }
+        return Promise.reject(new Error(`unexpected url ${url}`));
+      }),
+    });
+    const store = makeStore(api);
+
+    await store.dispatch(fetchOfferData('1'));
+
+    const state = store.getState();
+    expect(state.offer.offer).toEqual(offer);
+    expect(state.offer.nearbyOffers).toEqual(nearby);
+    expect(state.offer.comments.map((c) => c.id)).toEqual(['b', 'c', 'a']);
+    expect(state.offer.isOfferLoading).toBe(false);
+  });
+
+  it('should reject with NOT_FOUND on 404', async () => {
+    const error = Object.assign(new Error('Not found'), {
+      isAxiosError: true,
+      response: { status: 404 },
+    });
+    const api = makeMockApi({
+      get: vi.fn().mockRejectedValue(error),
+    });
+    const store = makeStore(api);
+
+    const result = await store.dispatch(fetchOfferData('999'));
+
+    expect(result.type).toBe('offer/fetchData/rejected');
+    expect(result.payload).toBe('NOT_FOUND');
+    expect(store.getState().offer.isOfferLoading).toBe(false);
+  });
+
+  it('should reject with ERROR on other errors', async () => {
+    const api = makeMockApi({
+      get: vi.fn().mockRejectedValue(new Error('Network')),
+    });
+    const store = makeStore(api);
+
+    const result = await store.dispatch(fetchOfferData('1'));
+
+    expect(result.type).toBe('offer/fetchData/rejected');
+    expect(result.payload).toBe('ERROR');
+  });
+});
+
+describe('postComment thunk', () => {
+  it('should add comment on success', async () => {
+    const review = makeReview('new', '2024-05-01');
+    const api = makeMockApi({
+      post: vi.fn().mockResolvedValue({ data: review }),
+    });
+    const store = makeStore(api);
+
+    await store.dispatch(
+      postComment({ offerId: '1', comment: 'Great', rating: 5 })
+    );
+
+    const state = store.getState();
+    expect(state.offer.comments).toHaveLength(1);
+    expect(state.offer.comments[0]).toEqual(review);
+    expect(state.offer.isCommentSending).toBe(false);
+    expect(api.post).toHaveBeenCalledWith('/comments/1', {
+      comment: 'Great',
+      rating: 5,
+    });
+  });
+
+  it('should reject on error and reset sending flag', async () => {
+    const api = makeMockApi({
+      post: vi.fn().mockRejectedValue(new Error('Bad')),
+    });
+    const store = makeStore(api);
+
+    const result = await store.dispatch(
+      postComment({ offerId: '1', comment: 'x', rating: 5 })
+    );
+
+    expect(result.type).toBe('offer/postComment/rejected');
+    expect(store.getState().offer.isCommentSending).toBe(false);
+  });
+});
+
+=== src/store/offer-thunk.ts ===
+// src/store/offer-thunk.ts
+import { createAsyncThunk } from '@reduxjs/toolkit';
+import axios from 'axios';
+import { RootState, ThunkExtraArg } from './index';
+import { setOffer, setNearbyOffers, setComments, setOfferLoading, setCommentSending, addComment } from './slices';
+import type { Offer, OfferDetails, Review } from './types';
+
+type OfferData = {
+  offer: OfferDetails;
+  nearby: Offer[];
+  comments: Review[];
+};
+
+export const fetchOfferData = createAsyncThunk<
+  OfferData,
+  string,
+  { state: RootState; extra: ThunkExtraArg; rejectValue: 'NOT_FOUND' | 'ERROR' }
+>('offer/fetchData', async (offerId, { extra, dispatch, rejectWithValue }) => {
+  dispatch(setOfferLoading(true));
+
+  try {
+    const [offerRes, nearbyRes, commentsRes] = await Promise.all([
+      extra.get<OfferDetails>(`/offers/${offerId}`),
+      extra.get<Offer[]>(`/offers/${offerId}/nearby`),
+      extra.get<Review[]>(`/comments/${offerId}`),
+    ]);
+
+    const comments = [...commentsRes.data].sort(
+      (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
+    );
+
+    dispatch(setOffer(offerRes.data));
+    dispatch(setNearbyOffers(nearbyRes.data));
+    dispatch(setComments(comments));
+
+    return { offer: offerRes.data, nearby: nearbyRes.data, comments };
+  } catch (error: unknown) {
+    if (axios.isAxiosError(error) && error.response?.status === 404) {
+      return rejectWithValue('NOT_FOUND');
+    }
+    return rejectWithValue('ERROR');
+  } finally {
+    dispatch(setOfferLoading(false));
+  }
+});
+
+export const postComment = createAsyncThunk<
+  Review,
+  { offerId: string; comment: string; rating: number },
+  { state: RootState; extra: ThunkExtraArg; rejectValue: string }
+>('offer/postComment', async ({ offerId, comment, rating }, { extra, dispatch, rejectWithValue }) => {
+  dispatch(setCommentSending(true));
+  try {
+    const { data } = await extra.post<Review>(`/comments/${offerId}`, {
+      comment,
+      rating,
+    });
+    dispatch(addComment(data));
+    return data;
+  } catch (error: unknown) {
+    if (axios.isAxiosError<{ message?: string }>(error)) {
+      return rejectWithValue(error.response?.data?.message ?? 'Failed to send comment');
+    }
+    return rejectWithValue('Failed to send comment');
+  } finally {
+    dispatch(setCommentSending(false));
+  }
+});
+
+=== src/store/offers-thunk.test.ts ===
+import { describe, it, expect, vi } from 'vitest';
+import { configureStore } from '@reduxjs/toolkit';
+import type { AxiosInstance } from 'axios';
+import { fetchOffers } from './offers-thunk';
+import { reducer } from './reducer';
+import type { Offer } from './types';
+
+const makeOffer = (id: string): Offer => ({
+  id,
+  title: `Offer ${id}`,
+  type: 'apartment',
+  price: 100,
+  previewImage: 'img.jpg',
+  city: { name: 'Paris', location: { latitude: 0, longitude: 0, zoom: 12 } },
+  location: { latitude: 0, longitude: 0, zoom: 12 },
+  isFavorite: false,
+  isPremium: false,
+  rating: 4.5,
+});
+
+const makeStore = (extra: AxiosInstance) =>
+  configureStore({
+    reducer,
+    middleware: (getDefaultMiddleware) =>
+      getDefaultMiddleware({
+        thunk: { extraArgument: extra },
+      }),
+  });
+
+const makeMockApi = (overrides: Partial<AxiosInstance> = {}): AxiosInstance =>
+  ({
+    get: vi.fn().mockResolvedValue({ data: [] }),
+    post: vi.fn().mockResolvedValue({ data: {} }),
+    delete: vi.fn().mockResolvedValue({ data: null }),
+    ...overrides,
+  } as unknown as AxiosInstance);
+
+describe('fetchOffers thunk', () => {
+  it('should load offers and reset loading flag', async () => {
+    const offers = [makeOffer('1'), makeOffer('2')];
+    const api = makeMockApi({
+      get: vi.fn().mockResolvedValue({ data: offers }),
+    });
+    const store = makeStore(api);
+
+    await store.dispatch(fetchOffers());
+
+    const state = store.getState();
+    expect(state.offers.offers).toEqual(offers);
+    expect(state.offers.isOffersLoading).toBe(false);
+    expect(api.get).toHaveBeenCalledWith('/offers');
+  });
+
+  it('should reset loading flag on error', async () => {
+    const api = makeMockApi({
+      get: vi.fn().mockRejectedValue(new Error('Network')),
+    });
+    const store = makeStore(api);
+
+    await store.dispatch(fetchOffers());
+
+    const state = store.getState();
+    expect(state.offers.isOffersLoading).toBe(false);
+    expect(state.offers.offers).toEqual([]);
+  });
+});
+
+=== src/store/offers-thunk.ts ===
+import { createAsyncThunk } from '@reduxjs/toolkit';
+import { RootState, ThunkExtraArg } from './index';
+import { fillOffers, setOffersLoading } from './slices';
+import type { Offer } from '../store/types';
+
+export const fetchOffers = createAsyncThunk<
+  Offer[],
+  void,
+  { state: RootState; extra: ThunkExtraArg }
+>('offers/fetch', async (_arg, { extra, dispatch }) => {
+  dispatch(setOffersLoading(true));
+  try {
+    const { data } = await extra.get<Offer[]>('/offers');
+    dispatch(fillOffers(data));
+    return data;
+  } finally {
+    dispatch(setOffersLoading(false));
+  }
+});
+
+=== src/store/reducer.test.ts ===
+import { describe, it, expect } from 'vitest';
+import { reducer } from './reducer';
+import { setAuthorizationStatus, changeCity, setOfferLoading } from './slices';
+
+describe('root reducer', () => {
+  it('should return initial state with all slices', () => {
+    const state = reducer(undefined, { type: '' });
+    expect(state).toHaveProperty('user');
+    expect(state).toHaveProperty('offers');
+    expect(state).toHaveProperty('offer');
+    expect(state.user.authorizationStatus).toBe('UNKNOWN');
+    expect(state.offers.city).toBe('Paris');
+    expect(state.offer.offer).toBeNull();
+  });
+
+  it('should handle actions from user slice', () => {
+    const state = reducer(undefined, setAuthorizationStatus('AUTH'));
+    expect(state.user.authorizationStatus).toBe('AUTH');
+  });
+
+  it('should handle actions from offers slice', () => {
+    const state = reducer(undefined, changeCity('Amsterdam'));
+    expect(state.offers.city).toBe('Amsterdam');
+  });
+
+  it('should handle actions from offer slice', () => {
+    const state = reducer(undefined, setOfferLoading(true));
+    expect(state.offer.isOfferLoading).toBe(true);
+  });
+});
+
+=== src/store/reducer.ts ===
+import { combineReducers } from '@reduxjs/toolkit';
+import { userReducer, offersReducer, offerReducer } from './slices';
+
+export const reducer = combineReducers({
+  user: userReducer,
+  offers: offersReducer,
+  offer: offerReducer,
+});
+
+=== src/store/selectors.test.ts ===
+import { describe, it, expect } from 'vitest';
+import {
+  selectAuthorizationStatus,
+  selectUserEmail,
+  selectOffers,
+  selectCity,
+  selectIsOffersLoading,
+  selectFavoriteCount,
+  makeSelectSortedCityOffers,
+} from './selectors';
+import { SortType } from '../const';
+import type { RootState } from './index';
+import type { Offer } from './types';
+
+const makeOffer = (id: string, city: string, price: number, isFavorite = false): Offer => ({
+  id,
+  title: `Offer ${id}`,
+  type: 'apartment',
+  price,
+  previewImage: 'img.jpg',
+  city: { name: city, location: { latitude: 0, longitude: 0, zoom: 12 } },
+  location: { latitude: 0, longitude: 0, zoom: 12 },
+  isFavorite,
+  isPremium: false,
+  rating: 4.5,
+});
+
+const makeState = (overrides: Partial<RootState> = {}): RootState =>
+  ({
+    user: { authorizationStatus: 'AUTH', userEmail: 'user@example.com' },
+    offers: {
+      city: 'Paris',
+      offers: [makeOffer('1', 'Paris', 200), makeOffer('2', 'Paris', 100), makeOffer('3', 'Amsterdam', 50)],
+      isOffersLoading: false,
+      favorites: [makeOffer('1', 'Paris', 200, true)],
+    },
+    offer: {
+      offer: null,
+      nearbyOffers: [],
+      comments: [],
+      isOfferLoading: false,
+      isCommentSending: false,
+    },
+    ...overrides,
+  } as RootState);
+
+describe('selectors', () => {
+  it('selectAuthorizationStatus returns status', () => {
+    expect(selectAuthorizationStatus(makeState())).toBe('AUTH');
+  });
+
+  it('selectUserEmail returns email', () => {
+    expect(selectUserEmail(makeState())).toBe('user@example.com');
+  });
+
+  it('selectCity returns current city', () => {
+    expect(selectCity(makeState())).toBe('Paris');
+  });
+
+  it('selectIsOffersLoading returns loading flag', () => {
+    expect(selectIsOffersLoading(makeState())).toBe(false);
+  });
+
+  it('selectOffers returns offers array', () => {
+    expect(selectOffers(makeState())).toHaveLength(3);
+  });
+
+  it('selectFavoriteCount returns number of favorite offers', () => {
+    expect(selectFavoriteCount(makeState())).toBe(1);
+  });
+
+  it('makeSelectSortedCityOffers filters by city and sorts', () => {
+    const state = makeState();
+    const selectSorted = makeSelectSortedCityOffers();
+    const result = selectSorted(state, SortType.PriceLowToHigh);
+    expect(result).toHaveLength(2);
+    expect(result.map((o) => o.price)).toEqual([100, 200]);
+  });
+
+  it('makeSelectSortedCityOffers memoizes result', () => {
+    const state = makeState();
+    const selectSorted = makeSelectSortedCityOffers();
+    const first = selectSorted(state, SortType.Popular);
+    const second = selectSorted(state, SortType.Popular);
+    expect(first).toBe(second);
+  });
+});
+
+=== src/store/selectors.ts ===
+import type { RootState } from './index';
+import { createSelector } from '@reduxjs/toolkit';
+import { sortOffers } from '../utils/sort';
+import { SortTypeValue } from '../const';
+
+export const selectAuthorizationStatus = (state: RootState) => state.user.authorizationStatus;
+export const selectUserEmail = (state: RootState) => state.user.userEmail;
+
+export const selectOffers = (state: RootState) => state.offers.offers;
+export const selectCity = (state: RootState) => state.offers.city;
+export const selectIsOffersLoading = (state: RootState) => state.offers.isOffersLoading;
+
+export const selectOffer = (state: RootState) => state.offer.offer;
+export const selectNearbyOffers = (state: RootState) => state.offer.nearbyOffers;
+export const selectComments = (state: RootState) => state.offer.comments;
+export const selectIsOfferLoading = (state: RootState) => state.offer.isOfferLoading;
+export const selectIsCommentSending = (state: RootState) => state.offer.isCommentSending;
+
+export const selectFavoriteCount = (state: RootState) =>
+  state.offers.favorites.length;
+export const selectFavorites = (state: RootState) => state.offers.favorites;
+
+export const makeSelectSortedCityOffers = () =>
+  createSelector(
+    [selectOffers, selectCity, (_: RootState, sort: SortTypeValue) => sort],
+    (offers, city, sort) => {
+      const cityOffers = offers.filter((offer) => offer.city.name === city);
+      return sortOffers(cityOffers, sort);
+    }
+  );
+
+=== src/store/slices/index.ts ===
+export {
+  userReducer,
+  setAuthorizationStatus,
+  setUserEmail,
+} from './user-slice';
+
+export {
+  offersReducer,
+  changeCity,
+  fillOffers,
+  setOffersLoading,
+  setFavorites,
+  updateOfferFavoriteStatus,
+  addFavoriteOffer,
+  removeFavoriteOffer,
+  clearFavorites,
+} from './offers-slice';
+
+export {
+  offerReducer,
+  setOffer,
+  setNearbyOffers,
+  setComments,
+  setOfferLoading,
+  setCommentSending,
+  addComment,
+  updateCurrentOfferFavoriteStatus,
+  updateNearbyFavoriteStatus,
+  clearOfferFavorites,
+} from './offer-slice';
+
+=== src/store/slices/offer-slice.test.ts ===
+import { describe, it, expect } from 'vitest';
+import {
+  offerReducer,
+  setOffer,
+  setNearbyOffers,
+  setComments,
+  setOfferLoading,
+  setCommentSending,
+  addComment,
+  updateCurrentOfferFavoriteStatus,
+} from './index';
+import type { Offer, OfferDetails, Review } from '../types';
+
+const makeOffer = (id: string): Offer => ({
+  id,
+  title: `Offer ${id}`,
+  type: 'apartment',
+  price: 100,
+  previewImage: 'img.jpg',
+  city: { name: 'Paris', location: { latitude: 0, longitude: 0, zoom: 12 } },
+  location: { latitude: 0, longitude: 0, zoom: 12 },
+  isFavorite: false,
+  isPremium: false,
+  rating: 4.5,
+});
+
+const makeOfferDetails = (id: string): OfferDetails => ({
+  ...makeOffer(id),
+  description: 'desc',
+  bedrooms: 2,
+  goods: ['wifi'],
+  host: { name: 'Host', avatarUrl: 'a.jpg', isPro: false },
+  images: ['1.jpg'],
+  maxAdults: 4,
+});
+
+const makeReview = (id: string): Review => ({
+  id,
+  date: '2024-01-01',
+  user: { name: 'User', avatarUrl: 'a.jpg', isPro: false },
+  comment: 'Nice',
+  rating: 5,
+});
+
+describe('offerSlice', () => {
+  it('should return initial state', () => {
+    const state = offerReducer(undefined, { type: '' });
+    expect(state).toEqual({
+      offer: null,
+      nearbyOffers: [],
+      comments: [],
+      isOfferLoading: false,
+      isCommentSending: false,
+    });
+  });
+
+  it('should set offer', () => {
+    const offer = makeOfferDetails('1');
+    const state = offerReducer(undefined, setOffer(offer));
+    expect(state.offer).toEqual(offer);
+  });
+
+  it('should reset offer to null', () => {
+    const prev = offerReducer(undefined, setOffer(makeOfferDetails('1')));
+    const state = offerReducer(prev, setOffer(null));
+    expect(state.offer).toBeNull();
+  });
+
+  it('should set nearby offers', () => {
+    const nearby = [makeOffer('2'), makeOffer('3')];
+    const state = offerReducer(undefined, setNearbyOffers(nearby));
+    expect(state.nearbyOffers).toEqual(nearby);
+  });
+
+  it('should set comments', () => {
+    const comments = [makeReview('1'), makeReview('2')];
+    const state = offerReducer(undefined, setComments(comments));
+    expect(state.comments).toEqual(comments);
+  });
+
+  it('should set offer loading flag', () => {
+    const state = offerReducer(undefined, setOfferLoading(true));
+    expect(state.isOfferLoading).toBe(true);
+  });
+
+  it('should set comment sending flag', () => {
+    const state = offerReducer(undefined, setCommentSending(true));
+    expect(state.isCommentSending).toBe(true);
+  });
+
+  it('should add comment to the beginning', () => {
+    const prev = offerReducer(undefined, setComments([makeReview('1')]));
+    const newComment = makeReview('2');
+    const state = offerReducer(prev, addComment(newComment));
+    expect(state.comments).toHaveLength(2);
+    expect(state.comments[0]).toEqual(newComment);
+  });
+
+  it('should update favorite status of current offer', () => {
+    const prev = offerReducer(undefined, setOffer(makeOfferDetails('1')));
+    const state = offerReducer(prev, updateCurrentOfferFavoriteStatus(true));
+    expect(state.offer?.isFavorite).toBe(true);
+  });
+
+  it('should not fail when updating favorite status without offer', () => {
+    const state = offerReducer(undefined, updateCurrentOfferFavoriteStatus(true));
+    expect(state.offer).toBeNull();
+  });
+});
+
+=== src/store/slices/offer-slice.ts ===
+import { createSlice, PayloadAction } from '@reduxjs/toolkit';
+import type { Offer, OfferDetails, Review } from '../types';
+
+type OfferState = {
+  offer: OfferDetails | null;
+  nearbyOffers: Offer[];
+  comments: Review[];
+  isOfferLoading: boolean;
+  isCommentSending: boolean;
+};
+
+const initialState: OfferState = {
+  offer: null,
+  nearbyOffers: [],
+  comments: [],
+  isOfferLoading: false,
+  isCommentSending: false,
+};
+
+const offerSlice = createSlice({
+  name: 'offer',
+  initialState,
+  reducers: {
+    setOffer(state, action: PayloadAction<OfferDetails | null>) {
+      state.offer = action.payload;
+    },
+    setNearbyOffers(state, action: PayloadAction<Offer[]>) {
+      state.nearbyOffers = action.payload;
+    },
+    setComments(state, action: PayloadAction<Review[]>) {
+      state.comments = action.payload;
+    },
+    setOfferLoading(state, action: PayloadAction<boolean>) {
+      state.isOfferLoading = action.payload;
+    },
+    setCommentSending(state, action: PayloadAction<boolean>) {
+      state.isCommentSending = action.payload;
+    },
+    addComment(state, action: PayloadAction<Review>) {
+      state.comments = [action.payload, ...state.comments];
+    },
+    updateCurrentOfferFavoriteStatus(state, action: PayloadAction<boolean>) {
+      if (state.offer) {
+        state.offer.isFavorite = action.payload;
+      }
+    },
+    updateNearbyFavoriteStatus(state, action: PayloadAction<{ id: string; isFavorite: boolean }>) {
+      const offer = state.nearbyOffers.find((o) => o.id === action.payload.id);
+      if (offer) {
+        offer.isFavorite = action.payload.isFavorite;
+      }
+    },
+    clearOfferFavorites(state) {
+      if (state.offer) {
+        state.offer.isFavorite = false;
+      }
+      state.nearbyOffers.forEach((offer) => {
+        offer.isFavorite = false;
+      });
+    },
+  },
+});
+
+export const {
+  setOffer, setNearbyOffers, setComments, setOfferLoading, setCommentSending, addComment, updateCurrentOfferFavoriteStatus, updateNearbyFavoriteStatus, clearOfferFavorites
+} = offerSlice.actions;
+export const offerReducer = offerSlice.reducer;
+
+=== src/store/slices/offers-slice.test.ts ===
+import { describe, it, expect } from 'vitest';
+import {
+  offersReducer,
+  changeCity,
+  fillOffers,
+  setOffersLoading,
+  setFavorites,
+  updateOfferFavoriteStatus,
+  addFavoriteOffer,
+  removeFavoriteOffer,
+} from './index';
+import type { Offer } from '../types';
+
+const makeOffer = (id: string, isFavorite = false): Offer => ({
+  id,
+  title: `Offer ${id}`,
+  type: 'apartment',
+  price: 100,
+  previewImage: 'img.jpg',
+  city: {
+    name: 'Paris',
+    location: { latitude: 48.85, longitude: 2.35, zoom: 12 },
+  },
+  location: { latitude: 48.85, longitude: 2.35, zoom: 12 },
+  isFavorite,
+  isPremium: false,
+  rating: 4.5,
+});
+
+describe('offersSlice', () => {
+  it('should return initial state', () => {
+    const state = offersReducer(undefined, { type: '' });
+    expect(state).toEqual({
+      city: 'Paris',
+      offers: [],
+      isOffersLoading: false,
+      favorites: [],
+    });
+  });
+
+  it('should change city', () => {
+    const state = offersReducer(undefined, changeCity('Amsterdam'));
+    expect(state.city).toBe('Amsterdam');
+  });
+
+  it('should fill offers', () => {
+    const offers = [makeOffer('1'), makeOffer('2')];
+    const state = offersReducer(undefined, fillOffers(offers));
+    expect(state.offers).toEqual(offers);
+    expect(state.offers).toHaveLength(2);
+  });
+
+  it('should set offers loading flag', () => {
+    const state = offersReducer(undefined, setOffersLoading(true));
+    expect(state.isOffersLoading).toBe(true);
+  });
+
+  it('should set favorites', () => {
+    const favorites = [makeOffer('1', true)];
+    const state = offersReducer(undefined, setFavorites(favorites));
+    expect(state.favorites).toEqual(favorites);
+  });
+
+  it('should update favorite status in offers list', () => {
+    const prev = offersReducer(undefined, fillOffers([makeOffer('1', false)]));
+    const state = offersReducer(
+      prev,
+      updateOfferFavoriteStatus({ id: '1', isFavorite: true })
+    );
+    expect(state.offers[0].isFavorite).toBe(true);
+  });
+
+  it('should ignore update for unknown offer id', () => {
+    const prev = offersReducer(undefined, fillOffers([makeOffer('1', false)]));
+    const state = offersReducer(
+      prev,
+      updateOfferFavoriteStatus({ id: '999', isFavorite: true })
+    );
+    expect(state.offers[0].isFavorite).toBe(false);
+  });
+
+  it('should add favorite offer', () => {
+    const offer = makeOffer('1', true);
+    const state = offersReducer(undefined, addFavoriteOffer(offer));
+    expect(state.favorites).toEqual([offer]);
+  });
+
+  it('should remove favorite offer by id', () => {
+    const prev = offersReducer(
+      undefined,
+      setFavorites([makeOffer('1', true), makeOffer('2', true)])
+    );
+    const state = offersReducer(prev, removeFavoriteOffer('1'));
+    expect(state.favorites).toHaveLength(1);
+    expect(state.favorites[0].id).toBe('2');
+  });
+});
+
+=== src/store/slices/offers-slice.ts ===
+import { createSlice, PayloadAction } from '@reduxjs/toolkit';
+import type { Offer } from '../types';
+
+type OffersState = {
+  city: string;
+  offers: Offer[];
+  isOffersLoading: boolean;
+  favorites: Offer[];
+};
+
+const initialState: OffersState = {
+  city: 'Paris',
+  offers: [],
+  isOffersLoading: false,
+  favorites: [],
+};
+
+const offersSlice = createSlice({
+  name: 'offers',
+  initialState,
+  reducers: {
+    changeCity(state, action: PayloadAction<string>) {
+      state.city = action.payload;
+    },
+    fillOffers(state, action: PayloadAction<Offer[]>) {
+      state.offers = action.payload;
+    },
+    setOffersLoading(state, action: PayloadAction<boolean>) {
+      state.isOffersLoading = action.payload;
+    },
+    setFavorites(state, action: PayloadAction<Offer[]>) {
+      state.favorites = action.payload;
+    },
+    updateOfferFavoriteStatus(state, action: PayloadAction<{ id: string; isFavorite: boolean }>) {
+      const offer = state.offers.find((o) => o.id === action.payload.id);
+      if (offer) {
+        offer.isFavorite = action.payload.isFavorite;
+      }
+    },
+    addFavoriteOffer(state, action: PayloadAction<Offer>) {
+      state.favorites.push(action.payload);
+    },
+    removeFavoriteOffer(state, action: PayloadAction<string>) {
+      state.favorites = state.favorites.filter((offer) => offer.id !== action.payload);
+    },
+    clearFavorites(state) {
+      state.favorites = [];
+      state.offers.forEach((offer) => {
+        offer.isFavorite = false;
+      });
+    },
+  },
+});
+
+export const { changeCity, fillOffers, setOffersLoading, setFavorites, updateOfferFavoriteStatus, addFavoriteOffer, removeFavoriteOffer, clearFavorites } = offersSlice.actions;
+export const offersReducer = offersSlice.reducer;
+
+=== src/store/slices/user-slice.test.ts ===
+import { describe, it, expect } from 'vitest';
+import { userReducer, setAuthorizationStatus, setUserEmail } from './index';
+
+describe('userSlice', () => {
+  it('should return initial state', () => {
+    const state = userReducer(undefined, { type: '' });
+    expect(state).toEqual({
+      authorizationStatus: 'UNKNOWN',
+      userEmail: null,
+    });
+  });
+
+  it('should set authorization status to AUTH', () => {
+    const state = userReducer(undefined, setAuthorizationStatus('AUTH'));
+    expect(state.authorizationStatus).toBe('AUTH');
+  });
+
+  it('should set authorization status to NO_AUTH', () => {
+    const state = userReducer(undefined, setAuthorizationStatus('NO_AUTH'));
+    expect(state.authorizationStatus).toBe('NO_AUTH');
+  });
+
+  it('should set user email', () => {
+    const state = userReducer(undefined, setUserEmail('test@example.com'));
+    expect(state.userEmail).toBe('test@example.com');
+  });
+
+  it('should reset user email to null', () => {
+    const prev = userReducer(undefined, setUserEmail('test@example.com'));
+    const state = userReducer(prev, setUserEmail(null));
+    expect(state.userEmail).toBeNull();
+  });
+});
+
+=== src/store/slices/user-slice.ts ===
+import { createSlice, PayloadAction } from '@reduxjs/toolkit';
+import type { AuthorizationStatus } from '../types';
+
+type UserState = {
+  authorizationStatus: AuthorizationStatus;
+  userEmail: string | null;
+};
+
+const initialState: UserState = {
+  authorizationStatus: 'UNKNOWN',
+  userEmail: null,
+};
+
+const userSlice = createSlice({
+  name: 'user',
+  initialState,
+  reducers: {
+    setAuthorizationStatus(state, action: PayloadAction<AuthorizationStatus>) {
+      state.authorizationStatus = action.payload;
+    },
+    setUserEmail(state, action: PayloadAction<string | null>) {
+      state.userEmail = action.payload;
+    },
+  },
+});
+
+export const { setAuthorizationStatus, setUserEmail } = userSlice.actions;
+export const userReducer = userSlice.reducer;
+
+=== src/store/types.ts ===
+export type AuthorizationStatus = 'AUTH' | 'NO_AUTH' | 'UNKNOWN';
+
+export type AuthInfo = {
+  token: string;
+  email: string;
+  name: string;
+  avatarUrl: string;
+  isPro: boolean;
+};
+
+export type Location = {
+  latitude: number;
+  longitude: number;
+  zoom: number;
+};
+
+export type City = {
+  name: string;
+  location: Location;
+};
+
+export type Offer = {
+  id: string;
+  title: string;
+  type: string;
+  price: number;
+  previewImage: string;
+  city: City;
+  location: Location;
+  isFavorite: boolean;
+  isPremium: boolean;
+  rating: number;
+};
+
+export type Host = {
+  name: string;
+  avatarUrl: string;
+  isPro: boolean;
+};
+
+export type OfferDetails = Offer & {
+  description: string;
+  bedrooms: number;
+  goods: string[];
+  host: Host;
+  images: string[];
+  maxAdults: number;
+};
+
+export type Review = {
+  id: string;
+  date: string;
+  user: {
+    name: string;
+    avatarUrl: string;
+    isPro: boolean;
+  };
+  comment: string;
+  rating: number;
+};
+
+=== src/store/user-thunk.test.ts ===
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { configureStore } from '@reduxjs/toolkit';
+import type { AxiosInstance } from 'axios';
+import { checkAuth, login, logout } from './user-thunk';
+import { reducer } from './reducer';
+import type { Offer } from './types';
+
+const makeOffer = (id: string, isFavorite = false): Offer => ({
+  id,
+  title: `Offer ${id}`,
+  type: 'apartment',
+  price: 100,
+  previewImage: 'img.jpg',
+  city: { name: 'Paris', location: { latitude: 0, longitude: 0, zoom: 12 } },
+  location: { latitude: 0, longitude: 0, zoom: 12 },
+  isFavorite,
+  isPremium: false,
+  rating: 4.5,
+});
+
+const makeStore = (extra: AxiosInstance) =>
+  configureStore({
+    reducer,
+    middleware: (getDefaultMiddleware) =>
+      getDefaultMiddleware({
+        thunk: { extraArgument: extra },
+      }),
+  });
+
+const makeMockApi = (overrides: Partial<AxiosInstance> = {}): AxiosInstance =>
+  ({
+    get: vi.fn().mockResolvedValue({ data: [] }),
+    post: vi.fn().mockResolvedValue({ data: {} }),
+    delete: vi.fn().mockResolvedValue({ data: null }),
+    ...overrides,
+  } as unknown as AxiosInstance);
+
+const authData = {
+  email: 'user@example.com',
+  token: 't',
+  name: 'U',
+  avatarUrl: '',
+  isPro: false,
+};
+
+describe('user thunks', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  describe('checkAuth', () => {
+    it('should set AUTH and email on success', async () => {
+      const api = makeMockApi({
+        get: vi.fn().mockResolvedValue({ data: authData }),
+      });
+      const store = makeStore(api);
+
+      await store.dispatch(checkAuth());
+
+      const state = store.getState();
+      expect(state.user.authorizationStatus).toBe('AUTH');
+      expect(state.user.userEmail).toBe('user@example.com');
+    });
+
+    it('should set NO_AUTH and null email on error', async () => {
+      const api = makeMockApi({
+        get: vi.fn().mockRejectedValue(new Error('401')),
+      });
+      const store = makeStore(api);
+
+      await store.dispatch(checkAuth());
+
+      const state = store.getState();
+      expect(state.user.authorizationStatus).toBe('NO_AUTH');
+      expect(state.user.userEmail).toBeNull();
+    });
+  });
+
+  describe('login', () => {
+    it('should set AUTH and email on success', async () => {
+      const api = makeMockApi({
+        post: vi.fn().mockResolvedValue({ data: authData }),
+      });
+      const store = makeStore(api);
+
+      await store.dispatch(
+        login({ email: 'user@example.com', password: 'pass1' })
+      );
+
+      const state = store.getState();
+      expect(state.user.authorizationStatus).toBe('AUTH');
+      expect(state.user.userEmail).toBe('user@example.com');
+      expect(api.post).toHaveBeenCalledWith('/login', {
+        email: 'user@example.com',
+        password: 'pass1',
+      });
+    });
+
+    it('should reject on error', async () => {
+      const api = makeMockApi({
+        post: vi.fn().mockRejectedValue(new Error('400')),
+      });
+      const store = makeStore(api);
+
+      const result = await store.dispatch(
+        login({ email: 'a@b.c', password: 'pass1' })
+      );
+
+      expect(result.type).toBe('user/login/rejected');
+      expect(store.getState().user.authorizationStatus).toBe('UNKNOWN');
+    });
+  });
+
+  describe('logout', () => {
+    it('should set NO_AUTH and null email on success', async () => {
+      const api = makeMockApi({
+        delete: vi.fn().mockResolvedValue({ data: null }),
+      });
+      const store = makeStore(api);
+
+      await store.dispatch(logout());
+
+      const state = store.getState();
+      expect(state.user.authorizationStatus).toBe('NO_AUTH');
+      expect(state.user.userEmail).toBeNull();
+      expect(api.delete).toHaveBeenCalledWith('/logout');
+    });
+
+    it('should reset auth state even if request fails', async () => {
+      const api = makeMockApi({
+        delete: vi.fn().mockRejectedValue(new Error('500')),
+      });
+      const store = makeStore(api);
+
+      await store.dispatch(logout());
+
+      const state = store.getState();
+      expect(state.user.authorizationStatus).toBe('NO_AUTH');
+      expect(state.user.userEmail).toBeNull();
+    });
+
+    it('should clear favorites and favorite flags on logout', async () => {
+      const api = makeMockApi({
+        delete: vi.fn().mockResolvedValue({ data: null }),
+      });
+      const store = configureStore({
+        reducer,
+        middleware: (getDefaultMiddleware) =>
+          getDefaultMiddleware({ thunk: { extraArgument: api } }),
+        preloadedState: {
+          offers: {
+            city: 'Paris',
+            offers: [makeOffer('1', true)],
+            isOffersLoading: false,
+            favorites: [makeOffer('1', true)],
+          },
+          offer: {
+            offer: null,
+            nearbyOffers: [makeOffer('1', true)],
+            comments: [],
+            isOfferLoading: false,
+            isCommentSending: false,
+          },
+        },
+      });
+
+      await store.dispatch(logout());
+
+      const state = store.getState();
+      expect(state.offers.favorites).toEqual([]);
+      expect(state.offers.offers[0].isFavorite).toBe(false);
+      expect(state.offer.nearbyOffers[0].isFavorite).toBe(false);
+    });
+  });
+});
+
+=== src/store/user-thunk.ts ===
+import { createAsyncThunk } from '@reduxjs/toolkit';
+import { RootState, ThunkExtraArg } from './index';
+import { setAuthorizationStatus, setUserEmail, clearFavorites, clearOfferFavorites } from './slices';
+import type { AuthInfo } from '../store/types';
+import axios from 'axios';
+
+const TOKEN_KEY = 'six-cities-token';
+
+export const checkAuth = createAsyncThunk<
+  void,
+  void,
+  { state: RootState; extra: ThunkExtraArg }
+>('user/checkAuth', async (_arg, { extra, dispatch }) => {
+  try {
+    const { data } = await extra.get<AuthInfo>('/login');
+    dispatch(setAuthorizationStatus('AUTH'));
+    dispatch(setUserEmail(data.email));
+  } catch {
+    dispatch(setAuthorizationStatus('NO_AUTH'));
+    dispatch(setUserEmail(null));
+    dispatch(clearFavorites());
+    dispatch(clearOfferFavorites());
+  }
+});
+
+export const login = createAsyncThunk<
+  AuthInfo,
+  { email: string; password: string },
+  { state: RootState; extra: ThunkExtraArg }
+>('user/login', async ({ email, password }, { extra, dispatch, rejectWithValue }) => {
+  try {
+    const { data } = await extra.post<AuthInfo>('/login', { email, password });
+    localStorage.setItem(TOKEN_KEY, data.token);
+    dispatch(setAuthorizationStatus('AUTH'));
+    dispatch(setUserEmail(data.email));
+    return data;
+  } catch (error: unknown) {
+    if (axios.isAxiosError<{ message?: string }>(error)) {
+      const message = error.response?.data?.message ?? 'Login failed';
+      return rejectWithValue(message);
+    }
+    return rejectWithValue('Login failed');
+  }
+});
+
+export const logout = createAsyncThunk<
+  void,
+  void,
+  { state: RootState; extra: ThunkExtraArg }
+>('user/logout', async (_arg, { extra, dispatch }) => {
+  try {
+    await extra.delete('/logout');
+  } finally {
+    localStorage.removeItem(TOKEN_KEY);
+    dispatch(setAuthorizationStatus('NO_AUTH'));
+    dispatch(setUserEmail(null));
+    dispatch(clearFavorites());
+    dispatch(clearOfferFavorites());
+  }
+});
+
+=== src/utils/sort.test.ts ===
+import { describe, it, expect } from 'vitest';
+import { sortOffers } from './sort';
+import { SortType } from '../const';
+import type { Offer } from '../store/types';
+
+const makeOffer = (id: string, price: number, rating: number): Offer => ({
+  id,
+  title: `Offer ${id}`,
+  type: 'apartment',
+  price,
+  previewImage: 'img.jpg',
+  city: { name: 'Paris', location: { latitude: 0, longitude: 0, zoom: 12 } },
+  location: { latitude: 0, longitude: 0, zoom: 12 },
+  isFavorite: false,
+  isPremium: false,
+  rating,
+});
+
+describe('sortOffers', () => {
+  const offers = [
+    makeOffer('1', 300, 4.0),
+    makeOffer('2', 100, 5.0),
+    makeOffer('3', 200, 3.5),
+  ];
+
+  it('should return offers as is for Popular', () => {
+    expect(sortOffers(offers, SortType.Popular)).toEqual(offers);
+  });
+
+  it('should sort by price low to high', () => {
+    const result = sortOffers(offers, SortType.PriceLowToHigh);
+    expect(result.map((o) => o.price)).toEqual([100, 200, 300]);
+  });
+
+  it('should sort by price high to low', () => {
+    const result = sortOffers(offers, SortType.PriceHighToLow);
+    expect(result.map((o) => o.price)).toEqual([300, 200, 100]);
+  });
+
+  it('should sort by rating high to low', () => {
+    const result = sortOffers(offers, SortType.TopRatedFirst);
+    expect(result.map((o) => o.rating)).toEqual([5.0, 4.0, 3.5]);
+  });
+
+  it('should not mutate original array', () => {
+    const original = [...offers];
+    sortOffers(offers, SortType.PriceLowToHigh);
+    expect(offers).toEqual(original);
+  });
+});
+
+=== src/utils/sort.ts ===
+import type { Offer } from '../store/types';
+import { SortType, SortTypeValue } from '../const';
+
+export function sortOffers(offers: Offer[], sortType: SortTypeValue): Offer[] {
+  switch (sortType) {
+    case SortType.PriceLowToHigh:
+      return [...offers].sort((a, b) => a.price - b.price);
+    case SortType.PriceHighToLow:
+      return [...offers].sort((a, b) => b.price - a.price);
+    case SortType.TopRatedFirst:
+      return [...offers].sort((a, b) => b.rating - a.rating);
+    case SortType.Popular:
+    default:
+      return offers;
+  }
+}
+

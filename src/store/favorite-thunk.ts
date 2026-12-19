@@ -7,11 +7,9 @@ import {
   updateOfferFavoriteStatus,
   removeFavoriteOffer,
   addFavoriteOffer,
-} from './slices/offers-slice';
-import {
   updateCurrentOfferFavoriteStatus,
   updateNearbyFavoriteStatus,
-} from './slices/offer-slice';
+} from './slices';
 import type { Offer } from './types';
 
 export const fetchFavorites = createAsyncThunk<

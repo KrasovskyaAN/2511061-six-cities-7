@@ -21,7 +21,7 @@ const makeOffer = (overrides: Partial<Offer> = {}): Offer => ({
   ...overrides,
 });
 
-const renderCard = (offer: Offer, favorites: Offer[] = []) => {
+const renderCard = (offer: Offer) => {
   const store = configureStore({
     reducer,
     preloadedState: {
@@ -29,7 +29,7 @@ const renderCard = (offer: Offer, favorites: Offer[] = []) => {
         city: 'Paris',
         offers: [],
         isOffersLoading: false,
-        favorites,
+        favorites: [],
       },
     },
   });
@@ -60,14 +60,13 @@ describe('Card', () => {
     expect(screen.queryByText('Premium')).not.toBeInTheDocument();
   });
 
-  it('should add active class to bookmark when offer is in favorites', () => {
-    const offer = makeOffer({ isFavorite: true });
-    const { container } = renderCard(offer, [offer]);
+  it('should add active class to bookmark when offer.isFavorite is true', () => {
+    const { container } = renderCard(makeOffer({ isFavorite: true }));
     const button = container.querySelector('.place-card__bookmark-button');
     expect(button).toHaveClass('place-card__bookmark-button--active');
   });
 
-  it('should not add active class to bookmark when offer is not in favorites', () => {
+  it('should not add active class to bookmark when offer.isFavorite is false', () => {
     const { container } = renderCard(makeOffer({ isFavorite: false }));
     const button = container.querySelector('.place-card__bookmark-button');
     expect(button).not.toHaveClass('place-card__bookmark-button--active');

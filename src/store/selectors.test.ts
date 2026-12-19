@@ -7,7 +7,6 @@ import {
   selectIsOffersLoading,
   selectFavoriteCount,
   makeSelectSortedCityOffers,
-  selectIsFavoriteById,
 } from './selectors';
 import { SortType } from '../const';
 import type { RootState } from './index';
@@ -84,11 +83,5 @@ describe('selectors', () => {
     const first = selectSorted(state, SortType.Popular);
     const second = selectSorted(state, SortType.Popular);
     expect(first).toBe(second);
-  });
-
-  it('selectIsFavoriteById returns true when offer in favorites', () => {
-    const state = makeState();
-    expect(selectIsFavoriteById(state, '1')).toBe(true);
-    expect(selectIsFavoriteById(state, '2')).toBe(false);
   });
 });

@@ -57,7 +57,13 @@ function CommentForm({ offerId }: CommentFormProps): JSX.Element {
     <form className="reviews__form form" action="#" method="post" onSubmit={handleSubmit}>
       <label className="reviews__label form__label" htmlFor="review">Your review</label>
       <div className="reviews__rating-form form__rating">
-        {[5, 4, 3, 2, 1].map((value) => (
+        {[
+          { value: 5, title: 'perfect' },
+          { value: 4, title: 'good' },
+          { value: 3, title: 'not bad' },
+          { value: 2, title: 'badly' },
+          { value: 1, title: 'terribly' },
+        ].map(({ value, title }) => (
           <Fragment key={value}>
             <input
               className="form__rating-input visually-hidden"
@@ -72,7 +78,7 @@ function CommentForm({ offerId }: CommentFormProps): JSX.Element {
             <label
               htmlFor={`${value}-stars`}
               className="reviews__rating-label form__rating-label"
-              title="perfect"
+              title={title}
             >
               <svg className="form__star-image" width="37" height="33">
                 <use xlinkHref="#icon-star"></use>

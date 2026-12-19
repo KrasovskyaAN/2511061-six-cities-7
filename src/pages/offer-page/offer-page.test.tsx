@@ -33,142 +33,59 @@ const offer: OfferDetails = {
   maxAdults: 4,
 };
 
+const renderOfferPage = (offerState: OfferDetails | null = offer) => {
+  const store = configureStore({
+    reducer,
+    preloadedState: {
+      offer: {
+        offer: offerState,
+        nearbyOffers: [],
+        comments: [],
+        isOfferLoading: false,
+        isCommentSending: false,
+      },
+      user: { authorizationStatus: 'AUTH', userEmail: 'a@b.c' },
+      offers: {
+        city: 'Paris',
+        offers: [],
+        isOffersLoading: false,
+        favorites: [],
+      },
+    },
+  });
+  return render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={['/offer/1']}>
+        <Routes>
+          <Route path="/offer/:id" element={<OfferPage />} />
+        </Routes>
+      </MemoryRouter>
+    </Provider>
+  );
+};
+
 describe('OfferPage', () => {
   it('should render offer title and details', () => {
-    const store = configureStore({
-      reducer,
-      preloadedState: {
-        offer: {
-          offer,
-          nearbyOffers: [],
-          comments: [],
-          isOfferLoading: false,
-          isCommentSending: false,
-        },
-        user: { authorizationStatus: 'AUTH', userEmail: 'a@b.c' },
-        offers: {
-          city: 'Paris',
-          offers: [],
-          isOffersLoading: false,
-          favorites: [],
-        },
-      },
-    });
-
-    render(
-      <Provider store={store}>
-        <MemoryRouter initialEntries={['/offer/1']}>
-          <Routes>
-            <Route path="/offer/:id" element={<OfferPage />} />
-          </Routes>
-        </MemoryRouter>
-      </Provider>
-    );
-
+    renderOfferPage();
     expect(screen.getByText('Offer title')).toBeInTheDocument();
     expect(screen.getByText('desc')).toBeInTheDocument();
     expect(screen.getByText('Host')).toBeInTheDocument();
   });
 
   it('should render NotFoundPage if offer is null', () => {
-    const store = configureStore({
-      reducer,
-      preloadedState: {
-        offer: {
-          offer: null,
-          nearbyOffers: [],
-          comments: [],
-          isOfferLoading: false,
-          isCommentSending: false,
-        },
-        offers: {
-          city: 'Paris',
-          offers: [],
-          isOffersLoading: false,
-          favorites: [],
-        },
-      },
-    });
-
-    render(
-      <Provider store={store}>
-        <MemoryRouter initialEntries={['/offer/999']}>
-          <Routes>
-            <Route path="/offer/:id" element={<OfferPage />} />
-          </Routes>
-        </MemoryRouter>
-      </Provider>
-    );
-
+    renderOfferPage(null);
     expect(screen.getByText('404')).toBeInTheDocument();
   });
 
-  it('should mark bookmark button active when offer is in favorites', () => {
-    const store = configureStore({
-      reducer,
-      preloadedState: {
-        offer: {
-          offer,
-          nearbyOffers: [],
-          comments: [],
-          isOfferLoading: false,
-          isCommentSending: false,
-        },
-        user: { authorizationStatus: 'AUTH', userEmail: 'a@b.c' },
-        offers: {
-          city: 'Paris',
-          offers: [],
-          isOffersLoading: false,
-          favorites: [offer],
-        },
-      },
-    });
-
-    const { container } = render(
-      <Provider store={store}>
-        <MemoryRouter initialEntries={['/offer/1']}>
-          <Routes>
-            <Route path="/offer/:id" element={<OfferPage />} />
-          </Routes>
-        </MemoryRouter>
-      </Provider>
-    );
-
+  it('should mark bookmark button active when offer.isFavorite is true', () => {
+    const favoriteOffer: OfferDetails = { ...offer, isFavorite: true };
+    const { container } = renderOfferPage(favoriteOffer);
     const button = container.querySelector('.offer__bookmark-button');
     expect(button).toHaveClass('offer__bookmark-button--active');
   });
 
-  it('should not mark bookmark button active when offer is not in favorites', () => {
-    const store = configureStore({
-      reducer,
-      preloadedState: {
-        offer: {
-          offer,
-          nearbyOffers: [],
-          comments: [],
-          isOfferLoading: false,
-          isCommentSending: false,
-        },
-        user: { authorizationStatus: 'AUTH', userEmail: 'a@b.c' },
-        offers: {
-          city: 'Paris',
-          offers: [],
-          isOffersLoading: false,
-          favorites: [],
-        },
-      },
-    });
-
-    const { container } = render(
-      <Provider store={store}>
-        <MemoryRouter initialEntries={['/offer/1']}>
-          <Routes>
-            <Route path="/offer/:id" element={<OfferPage />} />
-          </Routes>
-        </MemoryRouter>
-      </Provider>
-    );
-
+  it('should not mark bookmark button active when offer.isFavorite is false', () => {
+    const { container } = renderOfferPage({ ...offer, isFavorite: false });
     const button = container.querySelector('.offer__bookmark-button');
     expect(button).not.toHaveClass('offer__bookmark-button--active');
   });

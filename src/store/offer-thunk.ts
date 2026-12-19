@@ -2,7 +2,7 @@
 import { createAsyncThunk } from '@reduxjs/toolkit';
 import axios from 'axios';
 import { RootState, ThunkExtraArg } from './index';
-import { setOffer, setNearbyOffers, setComments, setOfferLoading, setCommentSending, addComment } from './slices/offer-slice';
+import { setOffer, setNearbyOffers, setComments, setOfferLoading, setCommentSending, addComment } from './slices';
 import type { Offer, OfferDetails, Review } from './types';
 
 type OfferData = {
@@ -17,9 +17,6 @@ export const fetchOfferData = createAsyncThunk<
   { state: RootState; extra: ThunkExtraArg; rejectValue: 'NOT_FOUND' | 'ERROR' }
 >('offer/fetchData', async (offerId, { extra, dispatch, rejectWithValue }) => {
   dispatch(setOfferLoading(true));
-  dispatch(setOffer(null));
-  dispatch(setNearbyOffers([]));
-  dispatch(setComments([]));
 
   try {
     const [offerRes, nearbyRes, commentsRes] = await Promise.all([
