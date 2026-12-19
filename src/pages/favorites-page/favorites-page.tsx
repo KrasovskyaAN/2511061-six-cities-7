@@ -1,19 +1,12 @@
 import Card from '../../components/card/card';
 import type { Offer } from '../../store/types';
 import { Link } from 'react-router-dom';
-import { useAppDispatch, useAppSelector } from '../../hooks';
+import { useAppSelector } from '../../hooks';
 import Header from '../../components/header/header';
-import { useEffect } from 'react';
-import { fetchFavorites } from '../../store/favorite-thunk';
 import { selectFavorites } from '../../store/selectors';
 
 function FavoritesPage(): JSX.Element {
-  const dispatch = useAppDispatch();
   const favorites = useAppSelector(selectFavorites);
-
-  useEffect(() => {
-    dispatch(fetchFavorites());
-  }, [dispatch]);
 
   const grouped = favorites.reduce<Record<string, Offer[]>>((acc, offer) => {
     const city = offer.city.name;
@@ -50,9 +43,9 @@ function FavoritesPage(): JSX.Element {
                   <li className="favorites__locations-items" key={city}>
                     <div className="favorites__locations locations locations--current">
                       <div className="locations__item">
-                        <a className="locations__item-link" href="#">
+                        <span className="locations__item-link">
                           <span>{city}</span>
-                        </a>
+                        </span>
                       </div>
                     </div>
                     <div className="favorites__places">

@@ -1,7 +1,5 @@
 import { combineReducers } from '@reduxjs/toolkit';
-import { userReducer } from './slices/user-slice';
-import { offersReducer } from './slices/offers-slice';
-import { offerReducer } from './slices/offer-slice';
+import { userReducer, offersReducer, offerReducer } from './slices';
 
 export const reducer = combineReducers({
   user: userReducer,

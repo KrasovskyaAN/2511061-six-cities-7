@@ -8,7 +8,7 @@ import {
   updateOfferFavoriteStatus,
   addFavoriteOffer,
   removeFavoriteOffer,
-} from './offers-slice';
+} from './index';
 import type { Offer } from '../types';
 
 const makeOffer = (id: string, isFavorite = false): Offer => ({

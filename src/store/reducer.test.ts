@@ -1,8 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { reducer } from './reducer';
-import { setAuthorizationStatus } from './slices/user-slice';
-import { changeCity } from './slices/offers-slice';
-import { setOfferLoading } from './slices/offer-slice';
+import { setAuthorizationStatus, changeCity, setOfferLoading } from './slices';
 
 describe('root reducer', () => {
   it('should return initial state with all slices', () => {

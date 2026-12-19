@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { userReducer, setAuthorizationStatus, setUserEmail } from './user-slice';
+import { userReducer, setAuthorizationStatus, setUserEmail } from './index';
 
 describe('userSlice', () => {
   it('should return initial state', () => {

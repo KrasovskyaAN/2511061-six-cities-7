@@ -8,9 +8,9 @@ import Map from '../../components/map/map';
 import { useAppSelector, useAppDispatch } from '../../hooks';
 import Spinner from '../../components/spinner/spinner';
 import { fetchOfferData } from '../../store/offer-thunk';
-import { OFFER_TYPE_LABELS, MAX_OFFER_IMAGES, MAX_NEARBY_OFFERS, MAX_REVIEWS, MAX_RATING } from '../../const';
+import { OFFER_TYPE_LABELS, MAX_OFFER_IMAGES, MAX_NEARBY_OFFERS, MAX_RATING } from '../../const';
 import Header from '../../components/header/header';
-import { selectOffer, selectNearbyOffers, selectComments, selectIsOfferLoading, selectAuthorizationStatus, selectIsFavoriteById } from '../../store/selectors';
+import { selectOffer, selectNearbyOffers, selectComments, selectIsOfferLoading, selectAuthorizationStatus } from '../../store/selectors';
 import { useNavigate } from 'react-router-dom';
 import { toggleFavorite } from '../../store/favorite-thunk';
 import { AppRoute } from '../../const';
@@ -24,9 +24,6 @@ function OfferPage(): JSX.Element {
   const comments = useAppSelector(selectComments);
   const isOfferLoading = useAppSelector(selectIsOfferLoading);
   const authorizationStatus = useAppSelector(selectAuthorizationStatus);
-  const isFavorite = useAppSelector((state) =>
-    id ? selectIsFavoriteById(state, id) : false
-  );
 
   const navigate = useNavigate();
 
@@ -36,7 +33,7 @@ function OfferPage(): JSX.Element {
     }
   }, [id, dispatch]);
 
-  if (isOfferLoading) {
+  if (isOfferLoading && !offer) {
     return <Spinner />;
   }
 
@@ -44,6 +41,7 @@ function OfferPage(): JSX.Element {
     return <NotFoundPage />;
   }
 
+  const isFavorite = offer.isFavorite;
   const isAuth = authorizationStatus === 'AUTH';
 
   const handleOfferFavoriteClick = () => {
@@ -110,7 +108,7 @@ function OfferPage(): JSX.Element {
                 </li>
               </ul>
               <div className="offer__price">
-                <b className="offer__price-value">{offer.price}</b>
+                <b className="offer__price-value">&euro;{offer.price}</b>
                 <span className="offer__price-text">&nbsp;night</span>
               </div>
               <div className="offer__description">
@@ -145,7 +143,7 @@ function OfferPage(): JSX.Element {
                 </div>
               </div>
               <section className="offer__reviews reviews">
-                <ReviewsList reviews={comments.slice(0, MAX_REVIEWS)} />
+                <ReviewsList reviews={comments} />
                 {isAuth && <CommentForm offerId={offer.id} />}
               </section>
             </div>

@@ -8,7 +8,7 @@ import {
   setCommentSending,
   addComment,
   updateCurrentOfferFavoriteStatus,
-} from './offer-slice';
+} from './index';
 import type { Offer, OfferDetails, Review } from '../types';
 
 const makeOffer = (id: string): Offer => ({

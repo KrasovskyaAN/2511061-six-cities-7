@@ -15,18 +15,15 @@ function CitiesList({
     <ul className="locations__list tabs__list">
       {cities.map((city) => (
         <li className="locations__item" key={city}>
-          <a
+          <button
+            type="button"
             className={`locations__item-link tabs__item${
               city === activeCity ? ' tabs__item--active' : ''
             }`}
-            href="#todo"
-            onClick={(evt) => {
-              evt.preventDefault();
-              onCityChange(city);
-            }}
+            onClick={() => onCityChange(city)}
           >
             <span>{city}</span>
-          </a>
+          </button>
         </li>
       ))}
     </ul>

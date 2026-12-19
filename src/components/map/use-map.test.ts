@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import { useRef } from 'react';
 import leaflet from 'leaflet';
-import useMap from './useMap';
+import useMap from './use-map';
 
 vi.mock('leaflet', () => {
   const mapInstance = {

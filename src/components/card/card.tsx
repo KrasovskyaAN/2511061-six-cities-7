@@ -4,7 +4,7 @@ import { memo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '../../hooks';
 import { toggleFavorite } from '../../store/favorite-thunk';
-import { selectAuthorizationStatus, selectIsFavoriteById } from '../../store/selectors';
+import { selectAuthorizationStatus } from '../../store/selectors';
 import { AppRoute, MAX_RATING } from '../../const';
 
 type CardProps = {
@@ -27,7 +27,7 @@ function Card({ offer, onMouseEnter, onMouseLeave, variant = 'cities' }: CardPro
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const authorizationStatus = useAppSelector(selectAuthorizationStatus);
-  const isFavorite = useAppSelector((state) => selectIsFavoriteById(state, offer.id));
+  const isFavorite = offer.isFavorite;
 
   const handleFavoriteClick = () => {
     if (authorizationStatus !== 'AUTH') {

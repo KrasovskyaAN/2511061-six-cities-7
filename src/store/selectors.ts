@@ -19,8 +19,6 @@ export const selectIsCommentSending = (state: RootState) => state.offer.isCommen
 export const selectFavoriteCount = (state: RootState) =>
   state.offers.favorites.length;
 export const selectFavorites = (state: RootState) => state.offers.favorites;
-export const selectIsFavoriteById = (state: RootState, id: string) =>
-  state.offers.favorites.some((offer) => offer.id === id);
 
 export const makeSelectSortedCityOffers = () =>
   createSelector(

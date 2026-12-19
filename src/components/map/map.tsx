@@ -2,7 +2,7 @@ import { memo, useEffect, useRef } from 'react';
 import leaflet from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import type { Offer } from '../../store/types';
-import useMap from './useMap';
+import useMap from './use-map';
 
 const DEFAULT_ICON = leaflet.icon({
   iconUrl: 'img/pin.svg',

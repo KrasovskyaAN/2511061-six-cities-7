@@ -4,7 +4,7 @@ import { useAppDispatch, useAppSelector } from '../../hooks';
 import { login } from '../../store/user-thunk';
 import { CITIES, AppRoute } from '../../const';
 import { selectAuthorizationStatus } from '../../store/selectors';
-import { changeCity } from '../../store/slices/offers-slice';
+import { changeCity } from '../../store/slices';
 
 const PASSWORD_PATTERN = /^(?=.*[A-Za-z])(?=.*\d).+$/;
 
@@ -56,11 +56,6 @@ function LoginPage(): JSX.Element {
 
   const [randomCity] = useState(() => CITIES[Math.floor(Math.random() * CITIES.length)]);
 
-  const handleCityClick = () => {
-    dispatch(changeCity(randomCity));
-    navigate(AppRoute.Main);
-  };
-
   return (
     <div className="page page--gray page--login">
       <header className="header">
@@ -94,16 +89,13 @@ function LoginPage(): JSX.Element {
           </section>
           <section className="locations locations--login locations--current">
             <div className="locations__item">
-              <a
+              <Link
                 className="locations__item-link"
-                href="/"
-                onClick={(evt) => {
-                  evt.preventDefault();
-                  handleCityClick();
-                }}
+                to="/"
+                onClick={() => dispatch(changeCity(randomCity))}
               >
                 <span>{randomCity}</span>
-              </a>
+              </Link>
             </div>
           </section>
         </div>

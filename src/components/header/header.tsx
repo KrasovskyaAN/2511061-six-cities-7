@@ -1,4 +1,4 @@
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '../../hooks';
 import { logout } from '../../store/user-thunk';
 import { selectAuthorizationStatus, selectUserEmail, selectFavoriteCount } from '../../store/selectors';
@@ -6,7 +6,6 @@ import { memo } from 'react';
 
 function Header(): JSX.Element {
   const dispatch = useAppDispatch();
-  const navigate = useNavigate();
 
   const authorizationStatus = useAppSelector(selectAuthorizationStatus);
   const userEmail = useAppSelector(selectUserEmail);
@@ -16,10 +15,7 @@ function Header(): JSX.Element {
   const isAuth = authorizationStatus === 'AUTH';
 
   const handleLogout = () => {
-    void (async () => {
-      await dispatch(logout());
-      navigate('/');
-    })();
+    void dispatch(logout());
   };
 
   return (
@@ -58,7 +54,7 @@ function Header(): JSX.Element {
               ) : (
                 <li className="header__nav-item user">
                   <Link className="header__nav-link header__nav-link--profile" to="/login">
-                    <span className="header__signin">Sign in</span>
+                    <span className="header__login">Sign in</span>
                   </Link>
                 </li>
               )}
